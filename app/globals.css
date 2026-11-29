@@ -438,6 +438,29 @@ th{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute
 .um-label{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .um-arrow{font-size:22px;color:var(--gold);text-align:center}
 
+/* Privacy-First Expiry Badge & Celebration Concluded Screen */
+.expiry-badge{
+  margin-top:10px;padding:10px 14px;border-radius:12px;background:#eef7f1;border:1px solid #c3e2ce;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13.5px;color:#17472c;
+}
+.concluded-wrap{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 18px;
+  background:radial-gradient(60% 45% at 50% 0%,rgba(235,204,158,.3),transparent 65%),var(--bg);
+}
+.concluded-card{
+  width:min(540px,100%);background:#fff;border:1.5px solid var(--gold);border-radius:26px;
+  padding:40px 26px;text-align:center;box-shadow:0 24px 52px rgba(35,19,27,.1);
+}
+.concluded-shield{
+  width:76px;height:76px;margin:0 auto 18px;border-radius:50%;
+  background:linear-gradient(145deg,#faf0e0,#f2e1c0);border:1px solid var(--gold);
+  color:var(--maroon);display:grid;place-items:center;
+}
+.concluded-title{font-size:clamp(30px,7vw,44px);color:var(--maroon);margin:0 0 14px}
+.concluded-lead{font-size:18px;color:var(--ink);margin:0 0 10px}
+.concluded-copy{font-size:15px;color:var(--muted);max-width:44ch;margin:0 auto 26px;line-height:1.65}
+.concluded-actions{display:flex;justify-content:center}
+
 @media (max-width:1020px){
   .ep-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

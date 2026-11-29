@@ -3,10 +3,12 @@ import { notFound } from 'next/navigation';
 import { getGuestByCode, getInvitationBySlug } from '@/lib/db';
 import { PLANS, effectivePlanId } from '@/lib/plans';
 import { getTemplate, getAllTemplateRecords } from '@/lib/templates';
+import { buildEventTitle, computeExpiresAt, isInvitationExpired, resolveLastEventDate } from '@/lib/expiry';
 import { TRACKS } from '@/lib/music';
 import { BRAND } from '@/lib/brand';
 import { siteUrl } from '@/lib/util';
 import TemplateRenderer from '@/components/TemplateRenderer';
+import CelebrationConcluded from '@/components/CelebrationConcluded';
 import AdSlot from '@/components/AdSlot';
 
 export const dynamic = 'force-dynamic';
@@ -20,6 +22,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const inv = await getInvitationBySlug(slug);
   if (!inv) return { title: 'Invitation not found', robots: { index: false } };
+  if (isInvitationExpired(inv)) {
+    const preserved = inv.event_title || buildEventTitle(inv.config);
+    return {
+      title: `${preserved} — Celebration Concluded`,
+      description: 'This celebration has concluded. All personal media and guest records have been permanently removed.',
+      robots: { index: false, follow: false },
+    };
+  }
   const c = inv.config;
   const names = c.names.join(' & ');
   const kindMap = {
@@ -47,11 +57,25 @@ export default async function InvitationPage({ params, searchParams }: Props) {
   const { g } = await searchParams;
   const inv = await getInvitationBySlug(slug);
   if (!inv) notFound();
+
+  // Route Guard: never render 404 or load the HTML template once expired.
+  if (isInvitationExpired(inv)) {
+    return <CelebrationConcluded eventTitle={inv.event_title || buildEventTitle(inv.config)} />;
+  }
+
   const tpl = getTemplate(inv.config.template) ?? getAllTemplateRecords()[0];
   if (!tpl) notFound();
   const planId = effectivePlanId(inv.plan);
   const plan = PLANS[planId];
   const guestRow = g && plan.personalLinks ? await getGuestByCode(inv.id, g) : null;
+  const expiresAtIso = inv.expires_at
+    ? new Date(inv.expires_at).toISOString()
+    : computeExpiresAt({
+        planId,
+        createdAt: inv.created_at,
+        lastEventDate: resolveLastEventDate(inv.config),
+      }).toISOString();
+
   return (
     <TemplateRenderer
       rawHtml={tpl.html}
@@ -61,6 +85,7 @@ export default async function InvitationPage({ params, searchParams }: Props) {
       guest={guestRow ? { name: guestRow.name, relationship: guestRow.relationship, code: guestRow.code } : null}
       mode="live"
       tracks={TRACKS}
+      expiresAt={expiresAtIso}
       footer={plan.ads ? <AdSlot placement="invite" /> : null}
     />
   );

@@ -3,6 +3,7 @@ import { join } from 'path';
 import { ImageResponse } from 'next/og';
 import { getInvitationBySlug } from '@/lib/db';
 import { getTemplate } from '@/lib/templates';
+import { buildEventTitle, isInvitationExpired } from '@/lib/expiry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,23 @@ function getOgFonts(): FontSpec[] {
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const inv = await getInvitationBySlug(slug);
+  if (inv && isInvitationExpired(inv)) {
+    const fonts = getOgFonts();
+    const fontFamily = fonts.length ? `${fonts.map((f) => f.name).join(', ')}, sans-serif` : 'sans-serif';
+    const title = inv.event_title || buildEventTitle(inv.config);
+    return new ImageResponse(
+      (
+        <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#6e1834,#3b0c1c)', padding: 40, fontFamily }}>
+          <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '3px solid #e4c98f', borderRadius: 24, color: '#fff', textAlign: 'center', padding: 40 }}>
+            <div style={{ fontSize: 28, letterSpacing: 4, textTransform: 'uppercase', color: '#e4c98f', display: 'flex' }}>Privacy-First Archive</div>
+            <div style={{ fontSize: 72, marginTop: 24, lineHeight: 1.15, display: 'flex' }}>{title}</div>
+            <div style={{ fontSize: 30, marginTop: 24, opacity: 0.9, display: 'flex' }}>This celebration has concluded.</div>
+          </div>
+        </div>
+      ),
+      { ...size, ...(fonts.length ? { fonts } : {}) },
+    );
+  }
   const tpl = inv ? getTemplate(inv.config.template) : undefined;
   const colors = tpl?.colors ?? ['#7d1f3d', '#b43a5c', '#e4c98f'];
   const isHi = inv?.config.language === 'hi';

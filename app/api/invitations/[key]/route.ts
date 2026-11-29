@@ -10,7 +10,19 @@ export async function GET(_req: Request, { params }: Ctx) {
   const { key } = await params;
   const row = await getInvitationByKey(key);
   if (!row) return err('Not found', 404);
-  return json({ slug: row.slug, plan: effectivePlanId(row.plan), config: row.config, ownerName: row.owner_name, ownerPhone: row.owner_phone });
+  return json({
+    slug: row.slug,
+    plan: effectivePlanId(row.plan),
+    status: row.status ?? 'ACTIVE',
+    eventTitle: row.event_title,
+    expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+    originalPublishedEventDate: row.original_published_event_at
+      ? new Date(row.original_published_event_at).toISOString()
+      : null,
+    config: row.config,
+    ownerName: row.owner_name,
+    ownerPhone: row.owner_phone,
+  });
 }
 
 export async function PUT(req: Request, { params }: Ctx) {
@@ -21,8 +33,9 @@ export async function PUT(req: Request, { params }: Ctx) {
   const { config, error } = sanitizeConfig(body?.config);
   if (!config) return err(error || 'Invalid details.');
   const ownerName = typeof body?.ownerName === 'string' ? body.ownerName.trim().slice(0, 80) || null : null;
-  await updateInvitation(row, config, ownerName, normalizePhone(body?.ownerPhone));
-  return json({ ok: true });
+  const result = await updateInvitation(row, config, ownerName, normalizePhone(body?.ownerPhone));
+  if (!result.ok) return err(result.error, 400);
+  return json({ ok: true, expiresAt: result.expiresAt });
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {

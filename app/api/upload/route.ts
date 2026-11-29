@@ -1,5 +1,6 @@
 import sharp from 'sharp';
-import { putObject } from '@/lib/storage';
+import { getInvitationByKey } from '@/lib/db';
+import { invitePrefix, putObject } from '@/lib/storage';
 import { clientIp, err, id, json, rateLimit } from '@/lib/util';
 
 export const runtime = 'nodejs';
@@ -24,9 +25,11 @@ export async function POST(req: Request) {
   } catch {
     return err('This file is not a valid photo.');
   }
-  const month = new Date().toISOString().slice(0, 7).replace('-', '');
+  const rawKey = typeof form?.get('key') === 'string' ? String(form.get('key')).trim() : '';
+  const inv = rawKey ? await getInvitationByKey(rawKey) : null;
+  const prefix = inv ? `${invitePrefix(inv.id)}photos` : `invites/draft-${new Date().toISOString().slice(0, 7).replace('-', '')}/photos`;
   const name = id(10).replace(/[^A-Za-z0-9]/g, 'x');
-  const url = await putObject(`u/${month}/${name}-1600.webp`, large, 'image/webp');
-  await putObject(`u/${month}/${name}-800.webp`, small, 'image/webp');
+  const url = await putObject(`${prefix}/${name}-1600.webp`, large, 'image/webp');
+  await putObject(`${prefix}/${name}-800.webp`, small, 'image/webp');
   return json({ url });
 }

@@ -30,6 +30,8 @@ export type InviteConfig = {
   hashtag?: string;
 };
 
+export type InvitationStatus = 'ACTIVE' | 'EXPIRED';
+
 export type InvitationRow = {
   id: string;
   slug: string;
@@ -38,9 +40,15 @@ export type InvitationRow = {
   occasion: Occasion;
   config: InviteConfig;
   plan: PlanId;
+  status: InvitationStatus;
+  event_title: string | null;
   owner_name: string | null;
   owner_phone: string | null;
   event_at: Date | null;
+  last_event_at: Date | null;
+  original_published_event_at: Date | null;
+  expires_at: Date | null;
+  expired_at: Date | null;
   created_at: Date;
   paid_at: Date | null;
   consent_at: Date | null;

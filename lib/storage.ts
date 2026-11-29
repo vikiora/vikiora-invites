@@ -70,6 +70,8 @@ export async function presignPut(key: string, contentType: string): Promise<stri
   );
 }
 
+export const invitePrefix = (inviteId: string) => `invites/${inviteId.replace(/[^A-Za-z0-9_-]/g, '')}/`;
+
 export async function deleteObject(key: string): Promise<void> {
   if (usingS3()) {
     const { DeleteObjectCommand } = await import('@aws-sdk/client-s3');
@@ -77,6 +79,33 @@ export async function deleteObject(key: string): Promise<void> {
   } else {
     await fs.rm(path.join(LOCAL_DIR, key), { force: true });
   }
+}
+
+/** Recursively deletes all objects under a dedicated invite prefix (e.g. invites/{inviteId}/). */
+export async function deletePrefix(prefix: string): Promise<number> {
+  if (!prefix || !prefix.startsWith('invites/') || prefix.includes('..')) return 0;
+  if (usingS3()) {
+    const { ListObjectsV2Command, DeleteObjectsCommand } = await import('@aws-sdk/client-s3');
+    const client = await s3();
+    let token: string | undefined;
+    let deleted = 0;
+    do {
+      const list = await client.send(
+        new ListObjectsV2Command({ Bucket: process.env.S3_BUCKET!, Prefix: prefix, ContinuationToken: token }),
+      );
+      const keys = (list.Contents ?? []).map((o) => ({ Key: o.Key! })).filter((o) => o.Key);
+      if (keys.length) {
+        await client.send(new DeleteObjectsCommand({ Bucket: process.env.S3_BUCKET!, Delete: { Objects: keys } }));
+        deleted += keys.length;
+      }
+      token = list.IsTruncated ? list.NextContinuationToken : undefined;
+    } while (token);
+    return deleted;
+  }
+  const dir = path.resolve(LOCAL_DIR, prefix);
+  if (!dir.startsWith(LOCAL_DIR + path.sep)) return 0;
+  await fs.rm(dir, { recursive: true, force: true });
+  return 1;
 }
 
 /** Deletes a stored image with its resized copy. */

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { getInvitationByKey } from '@/lib/db';
 import { effectivePlan } from '@/lib/plans';
-import { presignPut, publicUrl, putObject, usingS3 } from '@/lib/storage';
+import { invitePrefix, presignPut, publicUrl, putObject, usingS3 } from '@/lib/storage';
 import { clientIp, err, id, json, rateLimit } from '@/lib/util';
 
 export const runtime = 'nodejs';
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   const ext = TYPES[String(body.contentType)];
   if (!ext) return err('Use an MP4 or WebM video.');
   if (!(Number(body.size) > 0) || Number(body.size) > MAX_VIDEO) return err('Video is too large. Maximum 50 MB.');
-  const objectKey = `v/${inv.id}/${id(10).replace(/[^A-Za-z0-9]/g, 'x')}.${ext}`;
+  const objectKey = `${invitePrefix(inv.id)}video/${id(10).replace(/[^A-Za-z0-9]/g, 'x')}.${ext}`;
   if (usingS3()) {
     return json({ mode: 's3', uploadUrl: await presignPut(objectKey, String(body.contentType)), fileUrl: publicUrl(objectKey) });
   }
@@ -43,7 +43,7 @@ export async function PUT(req: Request) {
   const exp = Number(url.searchParams.get('exp'));
   const sig = url.searchParams.get('sig') || '';
   const good = sign(k, exp);
-  if (!k.startsWith('v/') || k.includes('..') || exp < Date.now() || sig.length !== good.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(good))) {
+  if ((!k.startsWith('invites/') && !k.startsWith('v/')) || k.includes('..') || exp < Date.now() || sig.length !== good.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(good))) {
     return err('Upload link expired.', 403);
   }
   const buf = Buffer.from(await req.arrayBuffer());

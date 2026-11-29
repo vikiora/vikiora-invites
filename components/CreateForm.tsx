@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import TemplateRenderer, { type TrackInfo } from './TemplateRenderer';
 import UpgradeModal from './UpgradeModal';
+import CelebrationConcluded from './CelebrationConcluded';
 import { OCCASIONS, isCoupleOccasion, type TemplateMeta } from '@/lib/occasions';
 import {
   PLAN_ORDER,
@@ -13,6 +14,13 @@ import {
   requiredPlanForTier,
 } from '@/lib/plans';
 import { usePlanCaps } from '@/lib/use-plan-caps';
+import {
+  buildEventTitle,
+  computeExpiresAt,
+  formatExpiryDate,
+  resolveLastEventDate,
+  validateRescheduleWindow,
+} from '@/lib/expiry';
 import type { InviteConfig, PlanId } from '@/lib/types';
 
 function blank(tpl: TemplateMeta): InviteConfig {
@@ -98,11 +106,20 @@ export default function CreateForm({
   const [showPreview, setShowPreview] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const [saved, setSaved] = useState<Saved[]>([]);
+  const [originalPublishedDate, setOriginalPublishedDate] = useState<string | null>(null);
+  const [simulatedExpired, setSimulatedExpired] = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [simMsg, setSimMsg] = useState('');
   const tpl = findTpl(cfg.template) ?? startTpl;
   const planCaps = usePlanCaps(plan);
   const p = planCaps.plan;
   const templateLocked = !canUseTemplateTier(plan, tpl.tier);
   const requiredTplPlan = requiredPlanForTier(tpl.tier);
+
+  const lastEventDate = resolveLastEventDate(cfg);
+  const liveExpiresAt = computeExpiresAt({ planId: plan, lastEventDate });
+  const liveExpiresLabel = formatExpiryDate(liveExpiresAt);
+  const rescheduleCheck = validateRescheduleWindow(originalPublishedDate, lastEventDate);
 
   const openUpgrade = (required: PlanId, reason?: string) => setUpgradeModal({ open: true, required, reason });
   const activatePlan = (next: PlanId) => {
@@ -127,6 +144,8 @@ export default function CreateForm({
       const d = await r.json();
       setCfg({ ...d.config, dateTime: d.config.dateTime });
       setPlan(normalizePlanId(d.plan));
+      setOriginalPublishedDate(d.originalPublishedEventDate || null);
+      if (d.status === 'EXPIRED') setSimulatedExpired(true);
       setOwnerName(d.ownerName || ''); setOwnerPhone(d.ownerPhone || '');
     }).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [editKey]);
@@ -165,6 +184,7 @@ export default function CreateForm({
         const blob = await shrink(f);
         const fd = new FormData();
         fd.append('file', blob, 'photo.jpg');
+        if (editKey) fd.append('key', editKey);
         const r = await fetch('/api/upload', { method: 'POST', body: fd });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'Upload failed.');
@@ -208,8 +228,35 @@ export default function CreateForm({
     } catch (e) { setVideoMsg(e instanceof Error ? e.message : 'Upload failed.'); }
   }
 
+  async function simulateExpiry() {
+    setSimulating(true);
+    setSimMsg('');
+    try {
+      const r = await fetch('/api/dev/simulate-expiry', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(editKey ? { key: editKey } : {}),
+      });
+      const d = await r.json().catch(() => ({}));
+      setSimulatedExpired((prev) => (editKey ? true : !prev));
+      if (editKey && d.slug) {
+        setSimMsg(`Invitation expired & purged (${d.expired ?? 1} cleaned). Open /invite/${d.slug} to verify.`);
+      } else {
+        setSimMsg(`Cleanup ran (${d.expired ?? 0} expired in DB). Previewing Celebration Concluded screen.`);
+      }
+    } catch {
+      setSimulatedExpired((prev) => !prev);
+      setSimMsg('Previewing Celebration Concluded screen.');
+    }
+    setSimulating(false);
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (!rescheduleCheck.ok) {
+      setError(rescheduleCheck.error);
+      return;
+    }
     if (templateLocked) {
       openUpgrade(requiredTplPlan, `Unlock "${tpl.name}" with ${planConfig[requiredTplPlan].name} (${planConfig[requiredTplPlan].priceLabel}) to publish & share.`);
       return;
@@ -247,21 +294,32 @@ export default function CreateForm({
           </button>
         </div>
       )}
-      <div className="frame"><div className="frame-scroll" style={{ overflow: 'hidden' }}>
-        <TemplateRenderer
-          rawHtml={templateHtmlById[tpl.id] || ''}
-          config={cfg}
-          plan={plan}
-          slug="preview"
-          guest={null}
-          mode="preview"
-          tracks={tracks}
-          replayKey={replayKey}
-        />
+      <div className="frame"><div className="frame-scroll" style={{ overflow: simulatedExpired ? 'auto' : 'hidden' }}>
+        {simulatedExpired ? (
+          <CelebrationConcluded eventTitle={buildEventTitle(cfg)} />
+        ) : (
+          <TemplateRenderer
+            rawHtml={templateHtmlById[tpl.id] || ''}
+            config={cfg}
+            plan={plan}
+            slug="preview"
+            guest={null}
+            mode="preview"
+            tracks={tracks}
+            replayKey={replayKey}
+            expiresAt={liveExpiresAt.toISOString()}
+          />
+        )}
       </div></div>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-        <span className="frame-note" style={{ margin: 0 }}>Sample text shows where a field is empty.</span>
-        <button type="button" className="btn small" onClick={() => setReplayKey((k) => k + 1)}>Replay opening</button>
+        <span className="frame-note" style={{ margin: 0 }}>
+          {simulatedExpired ? 'Showing Expired View.' : 'Sample text shows where a field is empty.'}
+        </span>
+        {simulatedExpired ? (
+          <button type="button" className="btn small" onClick={() => setSimulatedExpired(false)}>Back to Active Preview</button>
+        ) : (
+          <button type="button" className="btn small" onClick={() => setReplayKey((k) => k + 1)}>Replay opening</button>
+        )}
       </div>
     </>
   );
@@ -309,8 +367,29 @@ export default function CreateForm({
           <span>Max <b>{planCaps.maxGuests}</b> guests</span>
           <span><b>{p.maxPhotos}</b> photos</span>
           <span><b>{planCaps.autoApiQuota}</b> API blasts</span>
+          <button
+            type="button"
+            className="btn small"
+            disabled={simulating}
+            onClick={simulateExpiry}
+            title="Run cleanup worker and simulate expired view"
+          >
+            {simulating ? 'Running…' : simulatedExpired ? 'Exit Expired Preview' : 'Simulate Expiry / Run Cleanup'}
+          </button>
         </div>
       </div>
+
+      {/* Privacy-First Expiry Badge */}
+      <div className="expiry-badge" data-expires-at={liveExpiresAt.toISOString()}>
+        <span>🛡️ <b>Privacy-First Active Until:</b> {liveExpiresLabel}</span>
+        <span className="muted small">({p.expiryLabel} · auto-purges S3 media &amp; guest PII)</span>
+      </div>
+      {simMsg && <div className="notice" style={{ marginTop: 10 }}>{simMsg}</div>}
+      {!rescheduleCheck.ok && (
+        <div className="notice bad" role="alert" style={{ marginTop: 10 }}>
+          {rescheduleCheck.error}
+        </div>
+      )}
       {!editKey && saved.length > 0 && (
         <div className="notice" style={{ marginBottom: 16 }}>
           Your invitations on this phone:{' '}
@@ -568,7 +647,7 @@ export default function CreateForm({
             </div>
           )}
           <div className="row" style={{ marginTop: 18 }}>
-            <button className="btn primary" type="submit" disabled={saving || uploading > 0}>
+            <button className="btn primary" type="submit" disabled={saving || uploading > 0 || !rescheduleCheck.ok}>
               {saving ? 'Saving…' : templateLocked ? `Unlock with ${planConfig[requiredTplPlan].name}` : editKey ? 'Save changes' : 'Save and get my link'}
             </button>
             <button type="button" className="btn mobile-preview-btn" onClick={() => setShowPreview(true)}>Preview</button>

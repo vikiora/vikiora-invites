@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { GuestView, InviteConfig, PlanId } from '@/lib/types';
 import { PLANS } from '@/lib/plans';
 import { compileTemplate } from '@/lib/template-compiler';
+import { formatExpiryDate } from '@/lib/expiry';
 import { t as tr, type Dict } from '@/lib/i18n';
 import { BRAND } from '@/lib/brand';
 
@@ -20,6 +21,7 @@ type Props = {
   tracks?: TrackInfo[];
   footer?: ReactNode;
   replayKey?: number;
+  expiresAt?: string | null;
 };
 
 type SlotNodes = {
@@ -54,6 +56,7 @@ const WIDGET_CSS = `
   .vk-err{margin-top:10px;color:#b3261e;font-size:13px}
   .vk-ad-foot{margin-top:22px;padding:14px;border-radius:12px;border:1px dashed rgba(184,137,58,.6);text-align:center;font-size:12px;opacity:.9}
   .vk-ad-foot a{color:inherit;font-weight:600}
+  .vk-privacy-note{margin-top:16px;text-align:center;font-size:11.5px;opacity:.76;line-height:1.45}
 `;
 
 export default function TemplateRenderer({
@@ -66,6 +69,7 @@ export default function TemplateRenderer({
   tracks = [],
   footer,
   replayKey = 0,
+  expiresAt,
 }: Props) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -214,13 +218,22 @@ export default function TemplateRenderer({
         )}
 
       {slots.ad &&
-        plan.ads &&
+        (plan.ads || expiresAt) &&
         createPortal(
-          <div className="vk-ad-foot">
-            {T('madeWith')} {BRAND}.{' '}
-            <a href="/templates" target="_top">{T('createYours')}</a>
-            {footer ? <div style={{ marginTop: 12 }}>{footer}</div> : null}
-          </div>,
+          <>
+            {plan.ads && (
+              <div className="vk-ad-foot">
+                {T('madeWith')} {BRAND}.{' '}
+                <a href="/templates" target="_top">{T('createYours')}</a>
+                {footer ? <div style={{ marginTop: 12 }}>{footer}</div> : null}
+              </div>
+            )}
+            {expiresAt && (
+              <div className="vk-privacy-note">
+                🛡️ Privacy-First: Active until {formatExpiryDate(expiresAt)}. Media &amp; guest data auto-removed afterward.
+              </div>
+            )}
+          </>,
           slots.ad,
         )}
     </div>
