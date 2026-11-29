@@ -1,5 +1,5 @@
 export type Occasion = 'wedding' | 'birthday' | 'anniversary' | 'housewarming' | 'engagement' | 'celebration';
-export type PlanId = 'free' | 'basic' | 'personal' | 'family';
+export type PlanId = 'free' | 'silver' | 'gold' | 'platinum';
 export type Language = 'en' | 'hi';
 
 export type EventItem = {

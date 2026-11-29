@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { getTemplates } from '@/lib/templates';
 import { BRAND } from '@/lib/brand';
 import HomeCategoryExplorer from '@/components/HomeCategoryExplorer';
+import EventPassPricing from '@/components/EventPassPricing';
 
 export const metadata: Metadata = {
   title: `${BRAND} — Make Every Moment Inviting.`,
@@ -188,6 +189,11 @@ export default function HomePage() {
             </li>
           </ol>
         </div>
+      </section>
+
+      {/* One-Time Event Pass Pricing */}
+      <section className="section" id="pricing">
+        <EventPassPricing />
       </section>
 
       {/* FAQ */}

@@ -1,5 +1,12 @@
 import Link from 'next/link';
-import { OCCASION_LABEL, type TemplateMeta } from '@/lib/occasions';
+import { OCCASION_LABEL, type TemplateMeta, type TemplateTier } from '@/lib/occasions';
+
+const TIER_BADGE: Record<TemplateTier, string> = {
+  free: 'Free',
+  silver: 'Silver Pass',
+  gold: 'Gold Pass',
+  platinum: 'Platinum Pass',
+};
 
 export default function TemplateCard({ tpl }: { tpl: TemplateMeta }) {
   const c1 = tpl.colors[0] || '#6b1426';
@@ -14,7 +21,7 @@ export default function TemplateCard({ tpl }: { tpl: TemplateMeta }) {
         style={{ background: `linear-gradient(150deg, ${c1}, ${c2})` }}
         aria-label={`Preview ${tpl.name}`}
       >
-        <span className="tcard-badge">{tpl.tier}</span>
+        <span className={`tcard-badge tier-${tpl.tier}`}>{TIER_BADGE[tpl.tier]}</span>
         <div
           className="mini-art"
           style={{

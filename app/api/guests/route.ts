@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const plan = effectivePlan(inv.plan);
   if (plan.maxGuests === 0) return err('Upgrade to a paid plan to add a guest list.', 402);
   if (body.consent !== true) return err('Please confirm you have the guests\' permission to contact them.');
-  const incoming = (Array.isArray(body.guests) ? body.guests : []).slice(0, 300);
+  const incoming = (Array.isArray(body.guests) ? body.guests : []).slice(0, 750);
   const rows: { name: string; relationship: string | null; phone: string | null }[] = [];
   for (const g of incoming) {
     const name = typeof g?.name === 'string' ? g.name.trim().slice(0, 80) : '';

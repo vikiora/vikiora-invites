@@ -43,7 +43,7 @@ export function sanitizeConfig(raw: any): { config?: InviteConfig; error?: strin
 
   const photos = (Array.isArray(raw.photos) ? raw.photos : [])
     .filter((u: unknown): u is string => typeof u === 'string' && keyFromUrl(u) !== null)
-    .slice(0, 25);
+    .slice(0, 30);
   const video = typeof raw.video === 'string' && keyFromUrl(raw.video) ? raw.video : null;
   const music = typeof raw.music === 'string' && TRACKS.some((t) => t.id === raw.music) ? raw.music : null;
   const age = Number(raw.age);

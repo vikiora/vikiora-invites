@@ -26,7 +26,7 @@ export default async function Demo({ params, searchParams }: { params: Promise<{
     : { name: 'Ramesh Mama', relationship: 'Uncle', code: 'demo' };
   return (
     <>
-      <TemplateRenderer rawHtml={t.html} config={cfg} plan="family" slug={`demo-${t.id}`} guest={guest} mode="demo" />
+      <TemplateRenderer rawHtml={t.html} config={cfg} plan="platinum" slug={`demo-${t.id}`} guest={guest} mode="demo" />
       <div className="demo-bar">
         <span>Demo ({isHi ? 'हिन्दी' : 'English'})</span>
         <Link className="btn small" href={isHi ? `/demo/${t.id}` : `/demo/${t.id}?lang=hi`}>{isHi ? 'English' : 'हिन्दी'}</Link>

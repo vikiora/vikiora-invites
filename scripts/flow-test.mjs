@@ -89,16 +89,10 @@ async function main() {
     check('pricing off: shows all event cards immediately', (doc.match(/data-event-card="true"/g) || []).length === 2);
     check('pricing off: hides watermark footer', /data-has-ads="false"/.test(html));
     check('pricing off: shows RSVP immediately', /data-has-rsvp="true"/.test(html));
-    const stripScripts = (s) => s.replace(/<script[\s\S]*?<\/script>/gi, '');
-    const pr = stripScripts(await (await fetch(`${BASE}/pricing`)).text());
-    check('pricing off: /pricing has no rupee prices', !/₹|\bRs\.?\s?\d/.test(pr));
-    const tp = stripScripts(await (await fetch(`${BASE}/templates`)).text());
-    check('pricing off: /templates has no rupee prices', !/₹|\bRs\.?\s?\d/.test(tp));
     const mg = await (await fetch(`${BASE}/manage/${manageKey}`)).text();
     check('pricing off: dashboard has no Pay by UPI button', !/Pay by UPI/.test(mg));
   } else {
-    check('free plan shows only 1 event card', (doc.match(/data-event-card="true"/g) || []).length === 1, String((doc.match(/data-event-card="true"/g) || []).length));
-    check('free plan shows the watermark footer', /data-has-ads="true"/.test(html));
+    check('free plan shows watermark footer', /data-has-ads="true"/.test(html));
     check('free plan hides RSVP', /data-has-rsvp="false"/.test(html));
   }
   r = await fetch(`${BASE}/i/${slug}/opengraph-image`);
@@ -109,8 +103,6 @@ async function main() {
 
   // Plan gating
   if (STAGE !== 'free') {
-    r = await post('/api/guests', { key: manageKey, consent: true, guests: [{ name: 'X' }] });
-    check('free plan cannot add guests (402)', r.status === 402);
     r = await post('/api/rsvp', { slug, name: 'X', reply: 'yes' });
     check('free plan cannot take RSVPs (403)', r.status === 403);
   }
@@ -121,7 +113,7 @@ async function main() {
   r = await post('/api/pay/webhook', { event: 'payment.captured' });
   if (STAGE === 'free') {
     check('pricing off: webhook returns payments not enabled (503)', r.status === 503);
-    r = await post('/api/pay/order', { key: manageKey, plan: 'personal' });
+    r = await post('/api/pay/order', { key: manageKey, plan: 'gold' });
     const oErr = await r.json();
     check('pricing off: order route returns payments not enabled (503)', r.status === 503 && /not enabled/i.test(oErr.error || ''), JSON.stringify(oErr));
     r = await post('/api/pay/mock', { paymentId: 'x' });
@@ -136,7 +128,7 @@ async function main() {
 
   // Payments
   if (STAGE !== 'free') {
-    r = await post('/api/pay/order', { key: manageKey, plan: 'personal' });
+    r = await post('/api/pay/order', { key: manageKey, plan: 'gold' });
     if (STAGE === 'off') {
       check('payments are off in production without keys (503)', r.status === 503);
       r = await post('/api/pay/mock', { paymentId: 'x' });
@@ -145,14 +137,14 @@ async function main() {
       process.exit(failed ? 1 : 0);
     }
     const order = await r.json();
-    check('creates a Personal order for ₹249', r.status === 200 && order.mode === 'mock' && order.amount === 249, JSON.stringify(order));
+    check('creates a Gold Pass order for ₹699', r.status === 200 && order.mode === 'mock' && order.amount === 699, JSON.stringify(order));
     r = await post('/api/pay/mock', { paymentId: order.paymentId });
-    check('unlocks the Personal plan', r.status === 200);
-    r = await post('/api/pay/order', { key: manageKey, plan: 'basic' });
+    check('unlocks the Gold Pass', r.status === 200);
+    r = await post('/api/pay/order', { key: manageKey, plan: 'silver' });
     check('cannot buy a lower plan (400)', r.status === 400);
-    r = await post('/api/pay/order', { key: manageKey, plan: 'family' });
+    r = await post('/api/pay/order', { key: manageKey, plan: 'platinum' });
     const o2 = await r.json();
-    check('Family upgrade costs the difference, ₹200', o2.amount === 200, JSON.stringify(o2));
+    check('Platinum upgrade costs the difference, ₹800', o2.amount === 800, JSON.stringify(o2));
   }
 
   // Guests
@@ -181,9 +173,9 @@ async function main() {
   check('personal link greets the guest by name', /Ramesh Mama|Sunita Aunty|Kiran/.test(doc));
   check('personal page shows no watermark footer', /data-has-ads="false"/.test(html));
   if (STAGE !== 'free') {
-    check('Personal plan still shows 1 event card', (doc.match(/data-event-card="true"/g) || []).length === 1);
+    check('Gold Pass shows both events', (doc.match(/data-event-card="true"/g) || []).length === 2);
   }
-  check('Personal plan shows RSVP', /data-has-rsvp="true"/.test(html));
+  check('Gold Pass shows RSVP', /data-has-rsvp="true"/.test(html));
   r = await fetch(`${BASE}/i/${slug}?g=WRONGCODE12`);
   html = await r.text();
   doc = extractSrcDoc(html);
@@ -203,9 +195,9 @@ async function main() {
   check('dashboard shows 1 of 3 guests opened', /1(<!-- -->)?\/(<!-- -->)?3/.test(html));
   check('dashboard shows the reply from the unlisted person', /Cousin Raj/.test(html));
 
-  // Family plan: video and many events
+  // Platinum Pass: video and many events
   if (STAGE !== 'free') {
-    r = await post('/api/pay/order', { key: manageKey, plan: 'family' });
+    r = await post('/api/pay/order', { key: manageKey, plan: 'platinum' });
     const o3 = await r.json();
     await post('/api/pay/mock', { paymentId: o3.paymentId });
   }

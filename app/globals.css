@@ -346,6 +346,107 @@ th{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute
 .demo-bar a{color:#fff}
 .demo-bar .btn{background:#fff;color:var(--maroon);border-color:#fff}
 
+/* One-Time Event Pass Pricing */
+.ep-wrap{display:flex;flex-direction:column;gap:22px}
+.ep-head{text-align:center}
+.ep-pill{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 16px;border-radius:999px;
+  background:#fff;border:1px solid var(--gold);color:var(--maroon);font-size:12px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;
+}
+.ep-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:stretch}
+.ep-compact .ep-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ep-card{
+  background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 18px;
+  display:flex;flex-direction:column;gap:10px;position:relative;
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.ep-card:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(35,19,27,.09)}
+.ep-card.ep-popular{border:2px solid var(--maroon);box-shadow:0 18px 40px rgba(110,24,52,.14);background:linear-gradient(180deg,#fff,#fdf6ee)}
+.ep-card.ep-required{border:2px solid var(--gold);box-shadow:0 0 0 3px rgba(184,137,58,.18)}
+.ep-card.ep-current{border-color:var(--ok)}
+.ep-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.ep-tier-tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.tier-free{background:#efeae4;color:#5a4a50}
+.tier-silver{background:#e7edf5;color:#274469}
+.tier-gold{background:#f7e8c6;color:#78510e}
+.tier-platinum{background:#321429;color:#f4d99b}
+.tcard-badge.tier-free{background:rgba(20,10,16,.58);color:#fff}
+.tcard-badge.tier-silver{background:rgba(26,56,94,.82);color:#e7f0fb}
+.tcard-badge.tier-gold{background:rgba(125,84,12,.88);color:#fff2cc}
+.tcard-badge.tier-platinum{background:rgba(40,14,34,.92);color:#f7df9d;border-color:#e5c174}
+.ep-active-pill{font-size:10.5px;font-weight:600;padding:2px 9px;border-radius:999px;background:#e3f4ea;color:var(--ok)}
+.ep-card h3{margin:0;font-size:24px}
+.ep-price-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ep-price{font-family:var(--display);font-size:40px;font-weight:600;line-height:1;color:var(--maroon)}
+.ep-cadence{font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.08em}
+.ep-blurb{margin:0;font-size:13.5px;color:var(--muted);line-height:1.45}
+.ep-caps{display:flex;gap:6px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink)}
+.ep-caps span{background:var(--bg2);padding:3px 8px;border-radius:8px}
+.ep-list{margin:2px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink);display:flex;flex-direction:column;gap:6px;flex:1}
+.ep-expiry{font-size:12px;color:var(--muted);font-weight:500;padding-top:6px}
+.ep-cta{margin-top:6px}
+
+/* Add-On Card */
+.ep-addon{
+  display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;
+  background:linear-gradient(145deg,#fff,#faf0e1);border:1.5px dashed var(--gold);border-radius:22px;padding:22px 24px;
+}
+.ep-addon-badges{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.ep-addon-left h3{margin:0;font-size:24px}
+.ep-addon-right{text-align:right;min-width:130px}
+
+/* Developer Test Plan Mode Switcher */
+.tpm-bar{
+  margin-top:14px;padding:12px 16px;border-radius:16px;background:linear-gradient(135deg,#fff,#faf2e8);
+  border:1px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.tpm-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tpm-label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--maroon)}
+.tpm-pills{display:flex;gap:6px;flex-wrap:wrap}
+.tpm-pill{
+  padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);
+  font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s ease;
+}
+.tpm-pill:hover{border-color:var(--gold)}
+.tpm-pill.on{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.tpm-caps{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.tpm-caps b{color:var(--ink)}
+
+/* Feature Gating Lock Box */
+.gate-lock{
+  margin-top:12px;padding:14px 16px;border-radius:14px;background:#fff8ec;border:1px dashed var(--gold);
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13.5px;
+}
+
+/* Upgrade Modal */
+.um-backdrop{
+  position:fixed;inset:0;z-index:80;background:rgba(20,8,14,.72);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;
+}
+.um-sheet{
+  width:min(960px,100%);max-height:92vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--gold);border-radius:26px;padding:26px 24px;box-shadow:0 30px 70px rgba(0,0,0,.38);
+}
+.um-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+.um-compare{
+  display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;
+  margin-bottom:22px;
+}
+.um-col{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.um-col-hi{border:2px solid var(--maroon);background:linear-gradient(180deg,#fff,#fdf6ee)}
+.um-label{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.um-arrow{font-size:22px;color:var(--gold);text-align:center}
+
+@media (max-width:1020px){
+  .ep-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .ep-grid,.ep-compact .ep-grid,.um-compare{grid-template-columns:1fr}
+  .um-arrow{transform:rotate(90deg)}
+  .ep-addon-right{text-align:left}
+}
+
 @media (max-width:920px){
   .hero-v2{grid-template-columns:1fr;gap:32px}
   .float-card{display:none}

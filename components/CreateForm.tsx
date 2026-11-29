@@ -2,8 +2,17 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import TemplateRenderer, { type TrackInfo } from './TemplateRenderer';
+import UpgradeModal from './UpgradeModal';
 import { OCCASIONS, isCoupleOccasion, type TemplateMeta } from '@/lib/occasions';
-import { PLANS, PLAN_ORDER } from '@/lib/plans';
+import {
+  PLAN_ORDER,
+  canUseTemplateTier,
+  nextPhotoUpgradePlan,
+  normalizePlanId,
+  planConfig,
+  requiredPlanForTier,
+} from '@/lib/plans';
+import { usePlanCaps } from '@/lib/use-plan-caps';
 import type { InviteConfig, PlanId } from '@/lib/types';
 
 function blank(tpl: TemplateMeta): InviteConfig {
@@ -52,6 +61,7 @@ type Saved = { key: string; slug: string; title: string };
 
 type CreateFormProps = {
   initialTemplate: string;
+  initialPlan?: PlanId;
   editKey?: string;
   tracks: TrackInfo[];
   pricingEnabled?: boolean;
@@ -59,14 +69,25 @@ type CreateFormProps = {
   templateHtmlById: Record<string, string>;
 };
 
-export default function CreateForm({ initialTemplate, editKey, tracks, pricingEnabled = false, templates, templateHtmlById }: CreateFormProps) {
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+export default function CreateForm({
+  initialTemplate,
+  initialPlan = 'free',
+  editKey,
+  tracks,
+  templates,
+  templateHtmlById,
+}: CreateFormProps) {
   const router = useRouter();
   const findTpl = (id: string) => templates.find((t) => t.id === id);
   const startTpl = findTpl(initialTemplate) ?? templates[0];
-  const defaultPlan: PlanId = pricingEnabled ? 'free' : 'family';
   const [cfg, setCfg] = useState<InviteConfig>(() => blank(startTpl));
-  const [plan, setPlan] = useState<PlanId>(defaultPlan);
-  const [previewPlan, setPreviewPlan] = useState<PlanId>(defaultPlan);
+  const [plan, setPlan] = useState<PlanId>(initialPlan);
+  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; required: PlanId; reason?: string }>({
+    open: false,
+    required: 'gold',
+  });
   const [ownerName, setOwnerName] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
   const [loading, setLoading] = useState(!!editKey);
@@ -78,10 +99,26 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
   const [replayKey, setReplayKey] = useState(0);
   const [saved, setSaved] = useState<Saved[]>([]);
   const tpl = findTpl(cfg.template) ?? startTpl;
+  const planCaps = usePlanCaps(plan);
+  const p = planCaps.plan;
+  const templateLocked = !canUseTemplateTier(plan, tpl.tier);
+  const requiredTplPlan = requiredPlanForTier(tpl.tier);
+
+  const openUpgrade = (required: PlanId, reason?: string) => setUpgradeModal({ open: true, required, reason });
+  const activatePlan = (next: PlanId) => {
+    setPlan(next);
+    try { localStorage.setItem('vikiora-test-plan', next); } catch { /* ignore */ }
+  };
 
   useEffect(() => {
-    try { setSaved(JSON.parse(localStorage.getItem('my-invitations') || '[]')); } catch { /* storage blocked */ }
-  }, []);
+    try {
+      setSaved(JSON.parse(localStorage.getItem('my-invitations') || '[]'));
+      if (!editKey && initialPlan === 'free') {
+        const stored = localStorage.getItem('vikiora-test-plan');
+        if (stored) setPlan(normalizePlanId(stored));
+      }
+    } catch { /* storage blocked */ }
+  }, [editKey, initialPlan]);
 
   useEffect(() => {
     if (!editKey) return;
@@ -89,7 +126,7 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
       if (!r.ok) throw new Error('Could not find this invitation.');
       const d = await r.json();
       setCfg({ ...d.config, dateTime: d.config.dateTime });
-      setPlan(d.plan); setPreviewPlan(d.plan);
+      setPlan(normalizePlanId(d.plan));
       setOwnerName(d.ownerName || ''); setOwnerPhone(d.ownerPhone || '');
     }).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [editKey]);
@@ -110,9 +147,18 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
+    if (p.maxPhotos === 0) {
+      openUpgrade('silver', `Unlock up to ${planConfig.silver.maxPhotos} photos with ${planConfig.silver.name} (${planConfig.silver.priceLabel})`);
+      return;
+    }
     setError('');
-    const room = 25 - cfg.photos.length;
-    const list = Array.from(files).slice(0, Math.max(0, room));
+    const room = p.maxPhotos - cfg.photos.length;
+    if (room <= 0) {
+      const next = nextPhotoUpgradePlan(plan);
+      if (next) openUpgrade(next, `Photo limit reached (${p.maxPhotos}/${p.maxPhotos}). Upgrade to ${planConfig[next].name} for up to ${planConfig[next].maxPhotos} photos.`);
+      return;
+    }
+    const list = Array.from(files).slice(0, room);
     setUploading((n) => n + list.length);
     for (const f of list) {
       try {
@@ -122,28 +168,52 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
         const r = await fetch('/api/upload', { method: 'POST', body: fd });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'Upload failed.');
-        setCfg((c) => ({ ...c, photos: [...c.photos, d.url] }));
+        setCfg((c) => ({ ...c, photos: [...c.photos, d.url].slice(0, p.maxPhotos) }));
       } catch (e) { setError(e instanceof Error ? e.message : 'Upload failed.'); }
       setUploading((n) => n - 1);
     }
   }
 
   async function addVideo(file: File | undefined) {
-    if (!file || !editKey) return;
-    setVideoMsg('Uploading video…');
+    if (!file) return;
+    if (!p.allowVideo) {
+      openUpgrade('platinum', `Unlock Custom Video Upload with ${planConfig.platinum.name} (${planConfig.platinum.priceLabel})`);
+      return;
+    }
+    const isMp4 = file.type === 'video/mp4' || /\.mp4$/i.test(file.name);
+    if (!isMp4) {
+      setVideoMsg('Please choose an .mp4 video file.');
+      return;
+    }
+    if (file.size > MAX_VIDEO_BYTES) {
+      setVideoMsg('Video exceeds the 50 MB limit. Please compress or trim it first.');
+      return;
+    }
+    if (!editKey) {
+      // Allow immediate local preview in the sandboxed iframe before first save
+      const localUrl = URL.createObjectURL(file);
+      set('video', localUrl);
+      setVideoMsg('MP4 video ready in live preview. Save your invitation, then re-attach from Edit to store on S3.');
+      return;
+    }
+    setVideoMsg('Uploading MP4 video…');
     try {
-      const r = await fetch('/api/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: editKey, contentType: file.type, size: file.size }) });
+      const r = await fetch('/api/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: editKey, contentType: 'video/mp4', size: file.size }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Could not start the upload.');
-      const put = await fetch(d.uploadUrl, { method: 'PUT', headers: { 'content-type': file.type }, body: file });
+      const put = await fetch(d.uploadUrl, { method: 'PUT', headers: { 'content-type': 'video/mp4' }, body: file });
       if (!put.ok) throw new Error('Upload failed.');
       set('video', d.fileUrl);
-      setVideoMsg('Video added. Save to keep it.');
+      setVideoMsg('MP4 video uploaded. Save to keep it.');
     } catch (e) { setVideoMsg(e instanceof Error ? e.message : 'Upload failed.'); }
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (templateLocked) {
+      openUpgrade(requiredTplPlan, `Unlock "${tpl.name}" with ${planConfig[requiredTplPlan].name} (${planConfig[requiredTplPlan].priceLabel}) to publish & share.`);
+      return;
+    }
     setError(''); setSaving(true);
     try {
       const body = JSON.stringify({ config: cfg, ownerName, ownerPhone });
@@ -163,11 +233,25 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
 
   const frame = (
     <>
+      {templateLocked && (
+        <div className="notice" style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span>
+            <strong>Live Preview Only:</strong> Unlock with <b>{planConfig[requiredTplPlan].name} ({planConfig[requiredTplPlan].priceLabel})</b> to publish.
+          </span>
+          <button
+            type="button"
+            className="btn small primary"
+            onClick={() => openUpgrade(requiredTplPlan, `Unlock "${tpl.name}" with ${planConfig[requiredTplPlan].name} (${planConfig[requiredTplPlan].priceLabel})`)}
+          >
+            Unlock
+          </button>
+        </div>
+      )}
       <div className="frame"><div className="frame-scroll" style={{ overflow: 'hidden' }}>
         <TemplateRenderer
           rawHtml={templateHtmlById[tpl.id] || ''}
           config={cfg}
-          plan={previewPlan}
+          plan={plan}
           slug="preview"
           guest={null}
           mode="preview"
@@ -183,14 +267,50 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
   );
 
   if (loading) return <p>Loading your invitation…</p>;
-  const p = PLANS[plan];
   const isBirthday = cfg.occasion === 'birthday';
   const isWedding = cfg.occasion === 'wedding';
   const isCouple = isCoupleOccasion(cfg.occasion);
+  const nextPhotoPlan = nextPhotoUpgradePlan(plan);
+  const photoCapReached = p.maxPhotos > 0 && cfg.photos.length >= p.maxPhotos;
 
   return (
     <>
-      <h1>{editKey ? 'Edit invitation' : 'Create your invitation'}</h1>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <h1 style={{ margin: 0 }}>{editKey ? 'Edit invitation' : 'Create your invitation'}</h1>
+        <button type="button" className="btn small primary" onClick={() => openUpgrade(plan === 'platinum' ? 'platinum' : 'gold')}>
+          Upgrade Plan
+        </button>
+      </div>
+
+      {/* Developer / Testing Plan Switcher */}
+      <div className="tpm-bar" role="region" aria-label="Test Plan Mode">
+        <div className="tpm-left">
+          <span className="tpm-label">Test Plan Mode</span>
+          <div className="tpm-pills" role="tablist" aria-label="Switch active Event Pass">
+            {PLAN_ORDER.map((id) => {
+              const item = planConfig[id];
+              const on = plan === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  className={`tpm-pill ${on ? 'on' : ''}`}
+                  onClick={() => activatePlan(id)}
+                >
+                  {item.shortName} {item.price > 0 ? item.priceLabel : ''}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="tpm-caps" data-max-guests={planCaps.maxGuests} data-api-quota={planCaps.autoApiQuota}>
+          <span>Max <b>{planCaps.maxGuests}</b> guests</span>
+          <span><b>{p.maxPhotos}</b> photos</span>
+          <span><b>{planCaps.autoApiQuota}</b> API blasts</span>
+        </div>
+      </div>
       {!editKey && saved.length > 0 && (
         <div className="notice" style={{ marginBottom: 16 }}>
           Your invitations on this phone:{' '}
@@ -209,7 +329,11 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
                     if (!list.length) return null;
                     return (
                       <optgroup key={o.id} label={o.label}>
-                        {list.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+                        {list.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name} ({planConfig[requiredPlanForTier(t.tier)].shortName}{!canUseTemplateTier(plan, t.tier) ? ' · Locked' : ''})
+                          </option>
+                        ))}
                       </optgroup>
                     );
                   })}
@@ -266,9 +390,7 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
             <p className="muted small" style={{ margin: 0 }}>
               {isBirthday || cfg.occasion === 'anniversary'
                 ? 'One event is enough.'
-                : pricingEnabled
-                  ? `Your ${p.name} plan shows ${p.maxEvents} event${p.maxEvents > 1 ? 's' : ''}. The Family plan shows up to ${PLANS.family.maxEvents}.`
-                  : `You can add up to ${p.maxEvents} events.`}
+                : `You can add up to ${p.maxEvents} events.`}
             </p>
             {cfg.events.map((ev, i) => (
               <div className="evt" key={i}>
@@ -293,12 +415,62 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
           </div>
 
           <div className="panel">
-            <h3>Photos</h3>
-            <p className="muted small" style={{ margin: 0 }}>
-              {pricingEnabled ? `Your ${p.name} plan shows ${p.maxPhotos} photos.` : `Add up to ${p.maxPhotos} photos.`} Photos are shrunk on your phone before upload.
-            </p>
-            <div className="field"><label htmlFor="photos">Add photos</label>
-              <input id="photos" type="file" accept="image/*" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ''; }} /></div>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0 }}>Photos</h3>
+              {p.maxPhotos > 0 ? (
+                <span className="pill" data-photo-counter="true">{cfg.photos.length} / {p.maxPhotos} photos uploaded</span>
+              ) : (
+                <span className="pill warn">Locked on Free</span>
+              )}
+            </div>
+
+            {p.maxPhotos === 0 ? (
+              <div className="gate-lock">
+                <div>
+                  <strong>Unlock up to {planConfig.silver.maxPhotos} photos with {planConfig.silver.name} ({planConfig.silver.priceLabel})</strong>
+                  <p className="muted small" style={{ margin: '4px 0 0' }}>Custom S3 photo uploads are disabled on Free Preview.</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn small primary"
+                  onClick={() => openUpgrade('silver', `Unlock up to ${planConfig.silver.maxPhotos} custom S3 photos with ${planConfig.silver.name} (${planConfig.silver.priceLabel})`)}
+                >
+                  Unlock with Silver Pass
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="muted small" style={{ margin: '8px 0 0' }}>
+                  Photos are shrunk on your phone before upload.
+                </p>
+                <div className="field">
+                  <label htmlFor="photos">Add photos ({cfg.photos.length} / {p.maxPhotos})</label>
+                  <input
+                    id="photos"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={photoCapReached}
+                    onChange={(e) => { addPhotos(e.target.files); e.target.value = ''; }}
+                  />
+                </div>
+                {photoCapReached && nextPhotoPlan && (
+                  <div className="gate-lock" style={{ marginTop: 10 }}>
+                    <span>
+                      You reached the <b>{p.maxPhotos}-photo</b> limit on {p.name}. Upgrade to <b>{planConfig[nextPhotoPlan].name} ({planConfig[nextPhotoPlan].priceLabel})</b> for up to {planConfig[nextPhotoPlan].maxPhotos} photos.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn small primary"
+                      onClick={() => openUpgrade(nextPhotoPlan, `Upgrade to ${planConfig[nextPhotoPlan].name} for up to ${planConfig[nextPhotoPlan].maxPhotos} photos`)}
+                    >
+                      Upgrade
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+
             {uploading > 0 && <p className="muted small">Uploading {uploading}…</p>}
             <div className="thumbs">
               {cfg.photos.map((u, i) => (
@@ -312,26 +484,50 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
           </div>
 
           <div className="panel">
-            <h3>Video and music</h3>
-            {p.video && editKey ? (
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0 }}>Custom MP4 Video &amp; Music</h3>
+              <span className={`pill ${p.allowVideo ? 'ok' : 'warn'}`}>
+                {p.allowVideo ? 'Platinum Unlocked' : 'Platinum Feature'}
+              </span>
+            </div>
+
+            {p.allowVideo ? (
               <>
-                <div className="field"><label htmlFor="vid">Your own video <span className="hint">(MP4 or WebM, up to 50 MB, about 60 seconds)</span></label>
-                  <input id="vid" type="file" accept="video/mp4,video/webm" onChange={(e) => addVideo(e.target.files?.[0])} /></div>
-                {cfg.video && <p className="small">A video is attached. <button type="button" className="btn small" onClick={() => set('video', null)}>Remove video</button></p>}
+                <div className="field">
+                  <label htmlFor="vid">Custom MP4 video <span className="hint">(.mp4 only, up to 50 MB)</span></label>
+                  <input id="vid" type="file" accept="video/mp4,.mp4" onChange={(e) => addVideo(e.target.files?.[0])} />
+                </div>
+                {cfg.video && (
+                  <p className="small">
+                    Video attached to invitation preview.{' '}
+                    <button type="button" className="btn small" onClick={() => set('video', null)}>Remove video</button>
+                  </p>
+                )}
                 {videoMsg && <p className="muted small">{videoMsg}</p>}
               </>
             ) : (
-              <p className="muted small" style={{ margin: 0 }}>
-                {pricingEnabled
-                  ? 'You can upload one video you already have with the Family plan. We do not make videos. Save the invitation, then upgrade from its management page.'
-                  : 'You can upload one video you already have (up to 50 MB). Save the invitation first, then click Edit from your management page to attach your video.'}
-              </p>
+              <div className="gate-lock">
+                <div>
+                  <strong>Unlock Custom Video Upload with {planConfig.platinum.name} ({planConfig.platinum.priceLabel})</strong>
+                  <p className="muted small" style={{ margin: '4px 0 0' }}>Upload your own MP4 invitation video (up to 50 MB) directly into your invitation.</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn small primary"
+                  onClick={() => openUpgrade('platinum', `Unlock Custom MP4 Video Upload with ${planConfig.platinum.name} (${planConfig.platinum.priceLabel})`)}
+                >
+                  Unlock with Platinum
+                </button>
+              </div>
             )}
+
             {tracks.length > 0 && (
-              <div className="field"><label htmlFor="music">Music <span className="hint">(Family plan)</span></label>
-                <select id="music" value={cfg.music ?? ''} onChange={(e) => set('music', e.target.value || null)}>
+              <div className="field">
+                <label htmlFor="music">Background music <span className="hint">(Gold &amp; Platinum)</span></label>
+                <select id="music" disabled={!p.allowMusic} value={cfg.music ?? ''} onChange={(e) => set('music', e.target.value || null)}>
                   <option value="">No music</option>{tracks.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
-                </select></div>
+                </select>
+              </div>
             )}
           </div>
 
@@ -354,21 +550,32 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
           </div>
 
           {error && <div className="notice bad" role="alert" style={{ marginTop: 16 }}>{error}</div>}
+          {templateLocked && (
+            <div className="gate-lock" style={{ marginTop: 16 }}>
+              <div>
+                <strong>Unlock with {planConfig[requiredTplPlan].name} ({planConfig[requiredTplPlan].priceLabel})</strong>
+                <p className="muted small" style={{ margin: '2px 0 0' }}>
+                  You can preview &ldquo;{tpl.name}&rdquo; freely. Activate {planConfig[requiredTplPlan].name} to publish &amp; share.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn small primary"
+                onClick={() => openUpgrade(requiredTplPlan, `Unlock "${tpl.name}" with ${planConfig[requiredTplPlan].name} (${planConfig[requiredTplPlan].priceLabel})`)}
+              >
+                Unlock Now
+              </button>
+            </div>
+          )}
           <div className="row" style={{ marginTop: 18 }}>
-            <button className="btn primary" type="submit" disabled={saving || uploading > 0}>{saving ? 'Saving…' : editKey ? 'Save changes' : 'Save and get my link'}</button>
+            <button className="btn primary" type="submit" disabled={saving || uploading > 0}>
+              {saving ? 'Saving…' : templateLocked ? `Unlock with ${planConfig[requiredTplPlan].name}` : editKey ? 'Save changes' : 'Save and get my link'}
+            </button>
             <button type="button" className="btn mobile-preview-btn" onClick={() => setShowPreview(true)}>Preview</button>
           </div>
         </form>
 
         <aside className="preview-col" aria-label="Live preview">
-          {pricingEnabled && (
-            <div className="field" style={{ marginTop: 0, marginBottom: 12 }}>
-              <label htmlFor="pp">Preview as plan</label>
-              <select id="pp" value={previewPlan} onChange={(e) => setPreviewPlan(e.target.value as PlanId)}>
-                {PLAN_ORDER.map((id) => (<option key={id} value={id}>{PLANS[id].name}</option>))}
-              </select>
-            </div>
-          )}
           {frame}
         </aside>
       </div>
@@ -379,6 +586,15 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
           <div style={{ width: '100%', maxWidth: 360 }}>{frame}</div>
         </div>
       )}
+
+      <UpgradeModal
+        open={upgradeModal.open}
+        currentPlan={plan}
+        requiredPlan={upgradeModal.required}
+        reason={upgradeModal.reason}
+        onClose={() => setUpgradeModal((m) => ({ ...m, open: false }))}
+        onActivatePlan={activatePlan}
+      />
     </>
   );
 }
