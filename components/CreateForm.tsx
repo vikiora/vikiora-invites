@@ -648,7 +648,7 @@ export default function CreateForm({
           )}
           <div className="row" style={{ marginTop: 18 }}>
             <button className="btn primary" type="submit" disabled={saving || uploading > 0 || !rescheduleCheck.ok}>
-              {saving ? 'Saving…' : templateLocked ? `Unlock with ${planConfig[requiredTplPlan].name}` : editKey ? 'Save changes' : 'Save and get my link'}
+              {saving ? 'Saving…' : templateLocked ? `Unlock with ${planConfig[requiredTplPlan].name}` : 'Proceed to Send Invitations'}
             </button>
             <button type="button" className="btn mobile-preview-btn" onClick={() => setShowPreview(true)}>Preview</button>
           </div>

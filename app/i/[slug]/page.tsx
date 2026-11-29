@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getGuestByCode, getInvitationBySlug } from '@/lib/db';
+import { getGuestByCode, getInvitationBySlug, one } from '@/lib/db';
 import { PLANS, effectivePlanId } from '@/lib/plans';
 import { getTemplate, getAllTemplateRecords } from '@/lib/templates';
 import { buildEventTitle, computeExpiresAt, isInvitationExpired, resolveLastEventDate } from '@/lib/expiry';
@@ -10,9 +10,10 @@ import { siteUrl } from '@/lib/util';
 import TemplateRenderer from '@/components/TemplateRenderer';
 import CelebrationConcluded from '@/components/CelebrationConcluded';
 import AdSlot from '@/components/AdSlot';
+import type { GuestRow } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ g?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ g?: string; guest?: string; gid?: string }> };
 
 function nice(iso: string) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
@@ -54,7 +55,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function InvitationPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { g } = await searchParams;
+  const { g, guest: guestParam, gid } = await searchParams;
   const inv = await getInvitationBySlug(slug);
   if (!inv) notFound();
 
@@ -67,7 +68,24 @@ export default async function InvitationPage({ params, searchParams }: Props) {
   if (!tpl) notFound();
   const planId = effectivePlanId(inv.plan);
   const plan = PLANS[planId];
-  const guestRow = g && plan.personalLinks ? await getGuestByCode(inv.id, g) : null;
+
+  let guestRow: GuestRow | null = null;
+  if (g && plan.personalLinks) {
+    guestRow = await getGuestByCode(inv.id, g);
+  } else if (gid && plan.personalLinks) {
+    guestRow = await one<GuestRow>('SELECT * FROM guests WHERE invitation_id=$1 AND id=$2', [inv.id, gid]);
+  }
+
+  const cleanGuestParam = typeof guestParam === 'string'
+    ? guestParam.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100)
+    : '';
+
+  const resolvedGuest = guestRow
+    ? { name: cleanGuestParam || guestRow.name, relationship: guestRow.relationship, code: guestRow.code }
+    : cleanGuestParam
+      ? { name: cleanGuestParam, relationship: null, code: '' }
+      : null;
+
   const expiresAtIso = inv.expires_at
     ? new Date(inv.expires_at).toISOString()
     : computeExpiresAt({
@@ -82,7 +100,7 @@ export default async function InvitationPage({ params, searchParams }: Props) {
       config={inv.config}
       plan={planId}
       slug={inv.slug}
-      guest={guestRow ? { name: guestRow.name, relationship: guestRow.relationship, code: guestRow.code } : null}
+      guest={resolvedGuest}
       mode="live"
       tracks={TRACKS}
       expiresAt={expiresAtIso}

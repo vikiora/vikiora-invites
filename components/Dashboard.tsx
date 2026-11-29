@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PLANS, PLAN_ORDER, planPrice, upgradePrice } from '@/lib/plans';
 import type { Occasion, PlanId } from '@/lib/types';
+import GuestManager from './GuestManager';
 
-export type GuestLine = { id: string; name: string; relationship: string | null; phone: string | null; code: string; opens: number; lastOpen: string | null; reply: string | null; people: number | null; note: string | null };
+export type GuestLine = { id: string; name: string; relationship: string | null; phone: string | null; customNote: string | null; code: string; opens: number; lastOpen: string | null; reply: string | null; people: number | null; note: string | null };
 export type OtherReply = { id: string; name: string; reply: string; people: number; note: string | null };
 type Stats = { guests: number; openedGuests: number; views: number; yes: number; yesPeople: number; no: number; maybe: number };
 
@@ -206,67 +207,13 @@ export default function Dashboard(p: Props) {
         )}
       </div>
 
-      <div className="panel">
-        <h3>Guest list</h3>
-        {plan.maxGuests === 0 ? (
-          <p className="muted" style={{ margin: 0 }}>Upgrade to Basic or above to add a guest list and send from WhatsApp with one tap per guest.</p>
-        ) : (
-          <>
-            <p className="muted small" style={{ marginTop: 0 }}>{p.guests.length} of {plan.maxGuests} guests. {plan.personalLinks ? 'Each guest gets a personal link that greets them by name.' : 'Upgrade to Personal to give each guest a personal link and see who opened it.'}</p>
-            {plan.personalLinks && notOpened.length > 0 && p.guests.length > 0 && (
-              <div className="notice" style={{ marginBottom: 12 }}>
-                <b>Not opened yet, so a call may help:</b> {notOpened.map((g) => g.name).join(', ')}
-              </div>
-            )}
-            {p.guests.length > 0 && (
-              <>
-                <div className="field" style={{ marginTop: 0 }}>
-                  <label htmlFor="tpl">Your WhatsApp message <span className="hint">(use {'{name}'} and {'{link}'})</span></label>
-                  <textarea id="tpl" value={msgTpl} onChange={(e) => saveTpl(e.target.value)} />
-                </div>
-                <div className="table-wrap"><table>
-                  <thead><tr><th>Guest</th><th>Phone</th>{plan.personalLinks && <th>Opened</th>}<th>Reply</th><th>Send</th></tr></thead>
-                  <tbody>
-                    {p.guests.map((g) => (
-                      <tr key={g.id}>
-                        <td>{g.name}{g.relationship && <div className="muted small">{g.relationship}</div>}</td>
-                        <td>{g.phone ? `+${g.phone}` : <span className="muted">none</span>}</td>
-                        {plan.personalLinks && <td>{g.opens > 0 ? <span className="pill ok">{g.opens}×</span> : <span className="pill warn">Not yet</span>}</td>}
-                        <td>{replyPill(g.reply)}{g.people ? <span className="muted small"> ({g.people})</span> : null}{g.note && <div className="muted small">{g.note}</div>}</td>
-                        <td>
-                          <div className="row" style={{ gap: 6 }}>
-                            <a className="btn wa small" href={waHref(g)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                            <button className="btn small" onClick={() => flash(g.id, guestLink(g))}>{copied === g.id ? 'Copied' : 'Link'}</button>
-                            <button className="btn small danger" aria-label={`Remove ${g.name}`} onClick={() => removeGuest(g.id)}>×</button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table></div>
-              </>
-            )}
-
-            <div className="field">
-              <label htmlFor="bulk">Add guests <span className="hint">(one per line: name, relationship, phone. Write the name as you would say it, for example Ramesh Mama)</span></label>
-              <textarea id="bulk" value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'Ramesh Mama, Uncle, 98450 12345\nSunita Aunty, Neighbour, 98860 54321'} />
-            </div>
-            <div className="field" style={{ marginTop: 8 }}>
-              <label className="row" style={{ gap: 8, fontWeight: 400 }}>
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                <span>I have permission to contact these people about this invitation.</span>
-              </label>
-            </div>
-            <div className="row" style={{ marginTop: 10 }}>
-              <button className="btn primary small" disabled={busy || !bulk.trim()} onClick={() => addGuests(parseBulk(bulk))}>Add guests</button>
-              <label className="btn small" htmlFor="csv" style={{ cursor: 'pointer' }}>Load a CSV file</label>
-              <input id="csv" type="file" accept=".csv,text/csv,text/plain" style={{ display: 'none' }} onChange={(e) => loadCsv(e.target.files?.[0])} />
-              {canPick && <button className="btn small" disabled={busy || !consent} onClick={pickContacts}>Pick from contacts</button>}
-            </div>
-            <p className="muted small">Using Excel? Save the sheet as CSV (File, Save as) and load it here.</p>
-          </>
-        )}
-      </div>
+      <GuestManager
+        manageKey={p.manageKey}
+        slug={p.slug}
+        siteOrigin={p.inviteUrl.replace(/\/(i|invite)\/[^/]+$/, '')}
+        initialPlan={p.plan}
+        guests={p.guests}
+      />
 
       <div className="panel">
         <h3>Delete this invitation</h3>

@@ -40,9 +40,11 @@ const SCHEMA = [
     name TEXT NOT NULL,
     relationship TEXT,
     phone TEXT,
+    custom_note TEXT,
     code TEXT UNIQUE NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  `ALTER TABLE guests ADD COLUMN IF NOT EXISTS custom_note TEXT`,
   `CREATE INDEX IF NOT EXISTS guests_inv ON guests(invitation_id)`,
   `CREATE TABLE IF NOT EXISTS rsvps (
     id TEXT PRIMARY KEY,

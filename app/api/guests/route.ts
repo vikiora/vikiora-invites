@@ -1,38 +1,105 @@
 import { getInvitationByKey, q } from '@/lib/db';
 import { effectivePlan } from '@/lib/plans';
-import { err, guestCode, id, json, normalizePhone } from '@/lib/util';
+import { normalizeWhatsAppNumber } from '@/lib/guest-utils';
+import { err, guestCode, id, json } from '@/lib/util';
 
-/** Add guests. Body: { key, consent: true, guests: [{ name, relationship?, phone? }] } */
+/**
+ * Add or update guests.
+ * Body: { key, consent: true, mode?: 'skip' | 'update', guests: [{ guestName|name, whatsappNumber|phone, sideGroup|relationship?, customNote? }] }
+ */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const inv = body?.key ? await getInvitationByKey(String(body.key)) : null;
   if (!inv) return err('Not found', 404);
   const plan = effectivePlan(inv.plan);
-  if (plan.maxGuests === 0) return err('Upgrade to a paid plan to add a guest list.', 402);
-  if (body.consent !== true) return err('Please confirm you have the guests\' permission to contact them.');
+  if (plan.maxGuests === 0) return err('Upgrade your Event Pass to add a guest list.', 402);
+  if (body.consent !== true) return err("Please confirm you have the guests' permission to contact them.");
+
+  const mode: 'skip' | 'update' = body.mode === 'update' ? 'update' : 'skip';
   const incoming = (Array.isArray(body.guests) ? body.guests : []).slice(0, 750);
-  const rows: { name: string; relationship: string | null; phone: string | null }[] = [];
+
+  const rows: { name: string; relationship: string | null; phone: string | null; customNote: string | null }[] = [];
   for (const g of incoming) {
-    const name = typeof g?.name === 'string' ? g.name.trim().slice(0, 80) : '';
+    const rawName = typeof g?.guestName === 'string' ? g.guestName : typeof g?.name === 'string' ? g.name : '';
+    const name = rawName.replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!name) continue;
-    rows.push({
-      name,
-      relationship: typeof g.relationship === 'string' ? g.relationship.trim().slice(0, 60) || null : null,
-      phone: normalizePhone(g.phone),
-    });
+    const rawPhone = typeof g?.whatsappNumber === 'string' ? g.whatsappNumber : typeof g?.phone === 'string' ? g.phone : '';
+    const { normalized } = normalizeWhatsAppNumber(rawPhone);
+    const rawGroup = typeof g?.sideGroup === 'string' ? g.sideGroup : typeof g?.relationship === 'string' ? g.relationship : '';
+    const relationship = rawGroup.replace(/\s+/g, ' ').trim().slice(0, 60) || null;
+    const rawNote = typeof g?.customNote === 'string' ? g.customNote : '';
+    const customNote = rawNote.replace(/\s+/g, ' ').trim().slice(0, 200) || null;
+    rows.push({ name, relationship, phone: normalized || null, customNote });
   }
   if (!rows.length) return err('No guests to add.');
-  const [{ n }] = await q<{ n: string }>('SELECT count(*) AS n FROM guests WHERE invitation_id=$1', [inv.id]);
-  if (Number(n) + rows.length > plan.maxGuests) {
-    return err(`Your ${plan.name} plan allows ${plan.maxGuests} guests. You have ${n} and are adding ${rows.length}.`, 402);
+
+  const existing = await q<{ id: string; phone: string | null }>(
+    'SELECT id, phone FROM guests WHERE invitation_id=$1',
+    [inv.id],
+  );
+  const byPhone = new Map<string, string>();
+  for (const ex of existing) {
+    if (ex.phone) byPhone.set(ex.phone, ex.id);
   }
+
+  const toInsert: typeof rows = [];
+  const toUpdate: { id: string; row: (typeof rows)[number] }[] = [];
+  let skipped = 0;
+
   for (const r of rows) {
-    await q('INSERT INTO guests (id, invitation_id, name, relationship, phone, code) VALUES ($1,$2,$3,$4,$5,$6)', [
-      id(12), inv.id, r.name, r.relationship, r.phone, guestCode(),
-    ]);
+    const dupId = r.phone ? byPhone.get(r.phone) : undefined;
+    if (dupId) {
+      if (mode === 'update') toUpdate.push({ id: dupId, row: r });
+      else skipped++;
+    } else {
+      toInsert.push(r);
+      if (r.phone) byPhone.set(r.phone, 'pending');
+    }
   }
+
+  if (existing.length + toInsert.length > plan.maxGuests) {
+    return err(
+      `Your ${plan.name} allows up to ${plan.maxGuests} guests. You currently have ${existing.length} and are adding ${toInsert.length}.`,
+      402,
+    );
+  }
+
+  for (const r of toInsert) {
+    await q(
+      'INSERT INTO guests (id, invitation_id, name, relationship, phone, custom_note, code) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [id(12), inv.id, r.name, r.relationship, r.phone, r.customNote, guestCode()],
+    );
+  }
+  for (const u of toUpdate) {
+    await q(
+      'UPDATE guests SET name=$2, relationship=$3, custom_note=$4 WHERE id=$1 AND invitation_id=$5',
+      [u.id, u.row.name, u.row.relationship, u.row.customNote, inv.id],
+    );
+  }
+
   await q('UPDATE invitations SET consent_at = COALESCE(consent_at, now()) WHERE id=$1', [inv.id]);
-  return json({ added: rows.length });
+  return json({ added: toInsert.length, updated: toUpdate.length, skipped });
+}
+
+/** Inline edit a single guest row. Body: { key, guestId, guestName, whatsappNumber, sideGroup?, customNote? } */
+export async function PUT(req: Request) {
+  const body = await req.json().catch(() => null);
+  const inv = body?.key ? await getInvitationByKey(String(body.key)) : null;
+  if (!inv) return err('Not found', 404);
+  const guestId = typeof body?.guestId === 'string' ? body.guestId.trim() : '';
+  if (!guestId) return err('Missing guestId.');
+
+  const name = (typeof body?.guestName === 'string' ? body.guestName : '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!name) return err('Guest name is required.');
+  const { normalized } = normalizeWhatsAppNumber(typeof body?.whatsappNumber === 'string' ? body.whatsappNumber : '');
+  const sideGroup = (typeof body?.sideGroup === 'string' ? body.sideGroup : '').replace(/\s+/g, ' ').trim().slice(0, 60) || null;
+  const customNote = (typeof body?.customNote === 'string' ? body.customNote : '').replace(/\s+/g, ' ').trim().slice(0, 200) || null;
+
+  await q(
+    'UPDATE guests SET name=$2, phone=$3, relationship=$4, custom_note=$5 WHERE id=$1 AND invitation_id=$6',
+    [guestId, name, normalized || null, sideGroup, customNote, inv.id],
+  );
+  return json({ ok: true });
 }
 
 /** Remove a guest. Body: { key, guestId } */
