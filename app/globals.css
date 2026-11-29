@@ -121,6 +121,44 @@ h3{font-size:23px}
 .center-head{flex-direction:column;align-items:center;text-align:center}
 .page-hero{padding-bottom:10px;max-width:64ch}
 
+/* Occasion Category Cards (Home Page) */
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.cat-card{
+  appearance:none;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:0;
+  text-align:left;cursor:pointer;font:inherit;color:inherit;overflow:hidden;
+  display:flex;flex-direction:column;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.cat-card:hover{transform:translateY(-3px);box-shadow:0 18px 36px rgba(35,19,27,.1);border-color:var(--gold)}
+.cat-card.on{border-color:var(--maroon);box-shadow:0 0 0 2px var(--maroon),0 18px 36px rgba(110,24,52,.14)}
+.cat-top{
+  height:92px;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;color:#fff;
+  position:relative;overflow:hidden;
+}
+.cat-icon{font-size:34px;line-height:1}
+.cat-hi{
+  font-family:"Noto Serif Devanagari",serif;font-size:18px;font-weight:500;
+  color:rgba(255,248,236,.92);padding:4px 12px;border-radius:999px;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);
+}
+.cat-body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.cat-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cat-title-row h3{margin:0;font-size:23px;color:var(--ink)}
+.cat-count{
+  flex:none;font-size:11.5px;font-weight:600;color:var(--maroon);
+  background:var(--bg2);padding:3px 10px;border-radius:999px;border:1px solid var(--line);
+}
+.cat-body p{margin:0;color:var(--muted);font-size:14px;line-height:1.5;flex:1}
+.cat-cta{font-size:13px;font-weight:500;color:var(--maroon);margin-top:4px}
+.cat-all-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:22px}
+.cat-results{
+  margin-top:28px;padding:26px 22px;border-radius:26px;
+  background:linear-gradient(180deg,#fff,#faf3ea);border:1px solid var(--line);
+  box-shadow:0 14px 36px rgba(35,19,27,.06);
+}
+.cat-results-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+.cat-results-head h3{margin:0;font-size:28px}
+.cat-results-count{color:var(--muted);font-weight:400;font-size:20px}
+
 /* Filter Pills */
 .filter-bar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 24px}
 .filter-pill{

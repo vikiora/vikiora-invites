@@ -2,22 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { TEMPLATES } from '@/lib/templates';
 import { BRAND } from '@/lib/brand';
-import TemplateCard from '@/components/TemplateCard';
+import HomeCategoryExplorer from '@/components/HomeCategoryExplorer';
 
 export const metadata: Metadata = {
   title: `${BRAND} — Make Every Moment Inviting.`,
   description:
     'Create and personalize stunning digital invitations for weddings, birthdays, and milestones—and share them instantly with the people who matter most.',
 };
-
-const FEATURED_IDS = [
-  'royal-envelope',
-  'palace-doors',
-  'boarding-pass',
-  'mandala-gold',
-  'floral-garden',
-  'lock-screen',
-];
 
 const FEATURES = [
   {
@@ -72,8 +63,6 @@ const FAQS = [
 ];
 
 export default function HomePage() {
-  const featured = FEATURED_IDS.map((id) => TEMPLATES.find((t) => t.id === id)).filter(Boolean) as typeof TEMPLATES;
-
   return (
     <>
       {/* Hero */}
@@ -90,7 +79,7 @@ export default function HomePage() {
             Create and personalize stunning digital invitations for weddings, birthdays, and milestones—and share them instantly with the people who matter most.
           </p>
           <div className="hero-actions">
-            <Link className="btn primary lg" href="/templates">Explore {TEMPLATES.length} Designs</Link>
+            <a className="btn primary lg" href="#occasions">Browse by Occasion</a>
             <Link className="btn lg" href="/create">Create Your Invite</Link>
           </div>
           <div className="hero-trust">
@@ -143,24 +132,20 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Featured templates */}
+      {/* Category-first Occasion Explorer */}
       <section className="section">
         <div className="sec-head">
           <div>
-            <div className="eyebrow">Signature Collection</div>
-            <h2>Handcrafted animated templates</h2>
-            <p className="muted" style={{ margin: '6px 0 0', maxWidth: '52ch' }}>
-              Tap any design to experience the opening animation live — in English or Hindi — then customize with your own names, events, and photos.
+            <div className="eyebrow">Explore by Occasion</div>
+            <h2>Choose your celebration</h2>
+            <p className="muted" style={{ margin: '6px 0 0', maxWidth: '54ch' }}>
+              Pick an occasion below to browse all matching animated templates — from royal multi-day weddings to 25th &amp; 50th anniversaries, Griha Pravesh housewarmings, engagements, and birthdays.
             </p>
           </div>
-          <Link className="btn small" href="/templates">View all {TEMPLATES.length} templates &rarr;</Link>
+          <Link className="btn small" href="/templates">All {TEMPLATES.length} templates &rarr;</Link>
         </div>
 
-        <div className="tgrid">
-          {featured.map((t) => (
-            <TemplateCard key={t.id} tpl={t} />
-          ))}
-        </div>
+        <HomeCategoryExplorer templates={TEMPLATES} />
       </section>
 
       {/* Features Bento */}

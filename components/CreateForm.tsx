@@ -2,20 +2,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import InvitationView, { type TrackInfo } from './InvitationView';
-import { TEMPLATES, getTemplate, OCCASION_LABEL, type Template } from '@/lib/templates';
+import { TEMPLATES, OCCASIONS, getTemplate, isCoupleOccasion, type Template } from '@/lib/templates';
 import { PLANS, PLAN_ORDER } from '@/lib/plans';
 import type { InviteConfig, PlanId } from '@/lib/types';
 
 function blank(tpl: Template): InviteConfig {
   const o = tpl.occasion;
+  const couple = isCoupleOccasion(o);
+  const defaultEvent =
+    o === 'wedding' ? 'The Wedding'
+    : o === 'engagement' ? 'Ring Ceremony'
+    : o === 'birthday' ? 'Birthday Party'
+    : o === 'anniversary' ? 'Anniversary Dinner'
+    : o === 'housewarming' ? 'Griha Pravesh Pooja'
+    : 'Celebration';
   return {
     occasion: o, template: tpl.id, language: 'en',
-    names: o === 'birthday' ? [''] : ['', ''],
+    names: couple ? ['', ''] : [''],
     parents: o === 'wedding' ? ['', ''] : undefined,
-    age: o === 'birthday' ? undefined : undefined,
+    age: undefined,
     hostLine: '', dateTime: '',
     venue: { name: '', address: '', mapQuery: '' },
-    events: [{ name: o === 'wedding' ? 'The Wedding' : o === 'birthday' ? 'Birthday Party' : 'Anniversary Dinner', when: '', where: '', dressCode: '' }],
+    events: [{ name: defaultEvent, when: '', where: '', dressCode: '' }],
     photos: [], video: null, music: null, closingLine: '', hashtag: '',
   };
 }
@@ -175,6 +183,7 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
   const p = PLANS[plan];
   const isBirthday = cfg.occasion === 'birthday';
   const isWedding = cfg.occasion === 'wedding';
+  const isCouple = isCoupleOccasion(cfg.occasion);
 
   return (
     <>
@@ -192,11 +201,15 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
             <div className="two">
               <div className="field"><label htmlFor="tpl">Template</label>
                 <select id="tpl" value={cfg.template} onChange={(e) => changeTemplate(e.target.value)}>
-                  {(['wedding', 'birthday', 'anniversary'] as const).map((o) => (
-                    <optgroup key={o} label={OCCASION_LABEL[o]}>
-                      {TEMPLATES.filter((t) => t.occasion === o).map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
-                    </optgroup>
-                  ))}
+                  {OCCASIONS.map((o) => {
+                    const list = TEMPLATES.filter((t) => t.occasion === o.id);
+                    if (!list.length) return null;
+                    return (
+                      <optgroup key={o.id} label={o.label}>
+                        {list.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+                      </optgroup>
+                    );
+                  })}
                 </select>
                 {!editKey && <span className="hint">Changing to another occasion clears the form.</span>}
               </div>
@@ -208,11 +221,11 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
           </div>
 
           <div className="panel">
-            <h3>{isBirthday ? 'Who is celebrating' : isWedding ? 'The couple' : 'The couple'}</h3>
+            <h3>{isCouple ? 'The couple' : cfg.occasion === 'housewarming' ? 'Host / Family' : 'Who is celebrating'}</h3>
             <div className="two">
-              <div className="field"><label htmlFor="n0">{isBirthday ? 'Name' : isWedding ? 'Groom' : 'First name'}</label>
+              <div className="field"><label htmlFor="n0">{isWedding ? 'Groom' : isCouple ? 'First name' : cfg.occasion === 'housewarming' ? 'Family or Host name' : 'Name'}</label>
                 <input id="n0" type="text" value={cfg.names[0] ?? ''} onChange={(e) => setName(0, e.target.value)} maxLength={60} autoComplete="off" /></div>
-              {!isBirthday && (
+              {isCouple && (
                 <div className="field"><label htmlFor="n1">{isWedding ? 'Bride' : 'Second name'}</label>
                   <input id="n1" type="text" value={cfg.names[1] ?? ''} onChange={(e) => setName(1, e.target.value)} maxLength={60} autoComplete="off" /></div>
               )}

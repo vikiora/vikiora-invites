@@ -42,14 +42,28 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const names = inv ? inv.config.names.join('  &  ') : 'Invitation';
   const label = inv
     ? (isHi
-        ? { wedding: 'शुभ विवाह निमंत्रण', birthday: 'जन्मदिन निमंत्रण', anniversary: 'वर्षगांठ निमंत्रण' }
-        : { wedding: 'You are invited to the wedding of', birthday: 'You are invited to the birthday of', anniversary: 'You are invited to the anniversary of' }
+        ? {
+            wedding: 'शुभ विवाह निमंत्रण',
+            engagement: 'सगाई समारोह निमंत्रण',
+            birthday: 'जन्मदिन निमंत्रण',
+            anniversary: 'वर्षगांठ निमंत्रण',
+            housewarming: 'गृह प्रवेश निमंत्रण',
+            celebration: 'विशेष उत्सव निमंत्रण',
+          }
+        : {
+            wedding: 'You are invited to the wedding of',
+            engagement: 'You are invited to the engagement of',
+            birthday: 'You are invited to the birthday of',
+            anniversary: 'You are invited to the anniversary of',
+            housewarming: 'You are invited to the housewarming of',
+            celebration: 'You are invited to celebrate with',
+          }
       )[inv.config.occasion]
     : '';
   const date = inv
     ? new Intl.DateTimeFormat(isHi ? 'hi-IN' : 'en-IN', {
-        timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-      }).format(new Date(inv.config.dateTime))
+      timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    }).format(new Date(inv.config.dateTime))
     : '';
   const gold = th?.gold ?? '#e4c98f';
   const fonts = getOgFonts();

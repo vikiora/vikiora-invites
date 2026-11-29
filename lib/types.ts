@@ -1,4 +1,4 @@
-export type Occasion = 'wedding' | 'birthday' | 'anniversary';
+export type Occasion = 'wedding' | 'birthday' | 'anniversary' | 'housewarming' | 'engagement' | 'celebration';
 export type PlanId = 'free' | 'basic' | 'personal' | 'family';
 export type Language = 'en' | 'hi';
 

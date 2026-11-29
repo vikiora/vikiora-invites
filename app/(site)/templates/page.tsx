@@ -6,10 +6,11 @@ import AdSlot from '@/components/AdSlot';
 
 export const metadata: Metadata = {
   title: 'Invitation templates',
-  description: 'Animated wedding, birthday and anniversary invitation templates for WhatsApp in English and Hindi.',
+  description: 'Animated wedding, engagement, birthday, anniversary, housewarming and celebration invitation templates for WhatsApp in English and Hindi.',
 };
 
-export default function Templates() {
+export default async function Templates({ searchParams }: { searchParams: Promise<{ occasion?: string }> }) {
+  const { occasion } = await searchParams;
   return (
     <>
       <div className="page-hero">
@@ -20,7 +21,7 @@ export default function Templates() {
         </p>
       </div>
 
-      <TemplateGallery templates={TEMPLATES} />
+      <TemplateGallery templates={TEMPLATES} initialOccasion={occasion} />
 
       <div className="panel" style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
         <div>

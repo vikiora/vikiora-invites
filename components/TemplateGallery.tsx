@@ -2,37 +2,44 @@
 import { useState } from 'react';
 import type { Occasion } from '@/lib/types';
 import type { Template } from '@/lib/template-types';
-import { OCCASION_LABEL } from '@/lib/templates';
+import { OCCASIONS, isOccasion } from '@/lib/templates';
 import TemplateCard from './TemplateCard';
 
 type Filter = 'all' | Occasion;
 
-export default function TemplateGallery({ templates }: { templates: Template[] }) {
-  const [filter, setFilter] = useState<Filter>('all');
-  const counts: Record<Filter, number> = {
-    all: templates.length,
-    wedding: templates.filter((t) => t.occasion === 'wedding').length,
-    birthday: templates.filter((t) => t.occasion === 'birthday').length,
-    anniversary: templates.filter((t) => t.occasion === 'anniversary').length,
-  };
+export default function TemplateGallery({ templates, initialOccasion }: { templates: Template[]; initialOccasion?: string }) {
+  const [filter, setFilter] = useState<Filter>(isOccasion(initialOccasion) ? initialOccasion : 'all');
   const visible = filter === 'all' ? templates : templates.filter((t) => t.occasion === filter);
 
   return (
     <>
       <div className="filter-bar" role="tablist" aria-label="Filter templates by occasion">
-        {(['all', 'wedding', 'birthday', 'anniversary'] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={filter === key}
-            className={`filter-pill ${filter === key ? 'on' : ''}`}
-            onClick={() => setFilter(key)}
-          >
-            {key === 'all' ? 'All Designs' : OCCASION_LABEL[key]}
-            <span>{counts[key]}</span>
-          </button>
-        ))}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={filter === 'all'}
+          className={`filter-pill ${filter === 'all' ? 'on' : ''}`}
+          onClick={() => setFilter('all')}
+        >
+          All Designs
+          <span>{templates.length}</span>
+        </button>
+        {OCCASIONS.map((o) => {
+          const count = templates.filter((t) => t.occasion === o.id).length;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === o.id}
+              className={`filter-pill ${filter === o.id ? 'on' : ''}`}
+              onClick={() => setFilter(o.id)}
+            >
+              {o.label}
+              <span>{count}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="tgrid">

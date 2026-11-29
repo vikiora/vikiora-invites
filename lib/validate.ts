@@ -1,12 +1,10 @@
 import type { InviteConfig, Occasion } from './types';
-import { getTemplate } from './templates';
+import { getTemplate, isCoupleOccasion, isOccasion } from './templates';
 import { keyFromUrl } from './storage';
 import { TRACKS } from './music';
 
 const clean = (v: unknown, max: number): string =>
   typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
-
-const OCCASIONS: Occasion[] = ['wedding', 'birthday', 'anniversary'];
 
 /** Accepts "2027-02-12T20:30" (no offset) and adds India time. Returns null if the date is invalid. */
 export function normalizeDateTime(v: unknown): string | null {
@@ -20,14 +18,14 @@ export function normalizeDateTime(v: unknown): string | null {
 
 export function sanitizeConfig(raw: any): { config?: InviteConfig; error?: string } {
   if (!raw || typeof raw !== 'object') return { error: 'Missing invitation details.' };
-  const occasion = raw.occasion as Occasion;
-  if (!OCCASIONS.includes(occasion)) return { error: 'Unknown occasion.' };
+  if (!isOccasion(raw.occasion)) return { error: 'Unknown occasion.' };
+  const occasion: Occasion = raw.occasion;
   const tpl = getTemplate(String(raw.template));
   if (!tpl || tpl.occasion !== occasion) return { error: 'Unknown template.' };
 
   const names = (Array.isArray(raw.names) ? raw.names : []).map((n: unknown) => clean(n, 60)).filter(Boolean);
-  const need = occasion === 'birthday' ? 1 : 2;
-  if (names.length < need) return { error: occasion === 'birthday' ? 'Enter the name.' : 'Enter both names.' };
+  const need = isCoupleOccasion(occasion) ? 2 : 1;
+  if (names.length < need) return { error: need === 1 ? 'Enter the name.' : 'Enter both names.' };
 
   const dateTime = normalizeDateTime(raw.dateTime);
   if (!dateTime) return { error: 'Enter a valid date and time.' };

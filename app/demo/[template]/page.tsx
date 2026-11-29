@@ -21,6 +21,33 @@ function toHindiSample(c: InviteConfig): InviteConfig {
       closingLine: 'सस्नेह, मम्मी और पापा',
     };
   }
+  if (c.occasion === 'housewarming') {
+    return {
+      ...c, language: 'hi', names: ['शर्मा परिवार'], hostLine: 'हमारे नए घर के गृह प्रवेश एवं पूजन समारोह में सपरिवार सादर आमंत्रित हैं',
+      venue: { name: 'विला 14, पाम मीडोज़', address: 'व्हाइटफील्ड, बेंगलुरु, कर्नाटक 560066', mapQuery: c.venue.mapQuery },
+      events: [
+        { name: 'गृह प्रवेश पूजन', when: 'रविवार, 18 अप्रैल, सुबह 10:30 बजे', where: 'विला 14, पाम मीडोज़', dressCode: 'पारंपरिक परिधान' },
+        { name: 'सुरुचि भोज', when: 'रविवार, 18 अप्रैल, दोपहर 1:00 बजे', where: 'विला 14 लॉन', dressCode: 'उत्सव परिधान' },
+      ],
+      closingLine: 'सस्नेह, राजेश, सुनीता एवं परिवार',
+    };
+  }
+  if (c.occasion === 'engagement') {
+    return {
+      ...c, language: 'hi', names: ['आर्यन', 'मेहक'], hostLine: 'आपको अपने सगाई एवं रिंग सेरेमनी उत्सव में सादर आमंत्रित करते हैं',
+      venue: { name: 'द ताज वेस्ट एंड', address: 'रेस कोर्स रोड, बेंगलुरु, कर्नाटक 560001', mapQuery: c.venue.mapQuery },
+      events: [{ name: 'सगाई एवं रात्रिभोज', when: 'शनिवार, 30 जनवरी, शाम 7:00 बजे', where: 'ग्रैंड बॉलरूम, ताज वेस्ट एंड', dressCode: 'इंडो-वेस्टर्न' }],
+      closingLine: 'सस्नेह, मल्होत्रा एवं कपूर परिवार',
+    };
+  }
+  if (c.occasion === 'celebration') {
+    return {
+      ...c, language: 'hi', names: ['बेबी रेयांश'], hostLine: 'नामकरण संस्कार एवं पारिवारिक उत्सव में पधारें',
+      venue: { name: 'लोटस कोर्टयार्ड हॉल', address: 'कोरमंगला, बेंगलुरु, कर्नाटक 560034', mapQuery: c.venue.mapQuery },
+      events: [{ name: 'नामकरण समारोह एवं भोज', when: 'शनिवार, 12 जून, सुबह 11:00 बजे', where: 'लोटस कोर्टयार्ड हॉल', dressCode: 'पारंपरिक परिधान' }],
+      closingLine: 'सस्नेह, नेहा एवं रोहित',
+    };
+  }
   if (c.occasion === 'anniversary') {
     return {
       ...c, language: 'hi', names: ['रमेश', 'सुलोचना'], hostLine: '25 वर्ष के सुखद साथ का उत्सव मनाने के लिए सादर आमंत्रित करते हैं',

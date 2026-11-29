@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GuestView, InviteConfig, PlanId } from '@/lib/types';
 import { PLANS } from '@/lib/plans';
-import { getTemplate, type Theme } from '@/lib/templates';
+import { getTemplate, isCoupleOccasion, type Theme } from '@/lib/templates';
 import { t as tr, type Dict } from '@/lib/i18n';
 import { BRAND } from '@/lib/brand';
 import Gate, { GATE_DURATION_MS, type GatePhase } from './Gate';
@@ -133,6 +133,14 @@ export default function InvitationView({ config, plan: planId, slug, guest, mode
   const names = config.names;
   const isWedding = config.occasion === 'wedding';
   const isBirthday = config.occasion === 'birthday';
+  const isCouple = isCoupleOccasion(config.occasion);
+  const defaultLine =
+    config.occasion === 'wedding' ? T('requestPleasure')
+    : config.occasion === 'engagement' ? T('engagementLine')
+    : config.occasion === 'anniversary' ? T('anniversaryLine')
+    : config.occasion === 'housewarming' ? T('housewarmingLine')
+    : config.occasion === 'celebration' ? T('celebrationLine')
+    : T('birthdayLine', { age: config.age ?? '' });
   const mono = names.map(firstGrapheme).filter(Boolean).join('&');
   const title = names.join(' & ');
 
@@ -164,11 +172,11 @@ export default function InvitationView({ config, plan: planId, slug, guest, mode
           <div className="inv-mono">{mono}</div>
           {personal && <div className="dear">{T('dear', { name: personal.name })}</div>}
           {isWedding && <div className="eyebrow">{T('together')}</div>}
-          {isBirthday ? (
+          {!isCouple ? (
             <>
               <div className="name">{names[0]}</div>
-              {config.age ? <div className="age-badge">{config.age}</div> : null}
-              <p className="line">{config.hostLine || T('birthdayLine', { age: config.age ?? '' })}</p>
+              {isBirthday && config.age ? <div className="age-badge">{config.age}</div> : null}
+              <p className="line">{config.hostLine || defaultLine}</p>
             </>
           ) : (
             <>
@@ -177,7 +185,7 @@ export default function InvitationView({ config, plan: planId, slug, guest, mode
               <div className="amp">&amp;</div>
               <div className="name">{names[1]}</div>
               {isWedding && config.parents?.[1] && (<><div className="of">{T('daughterOf')}</div><p className="parents">{config.parents[1]}</p></>)}
-              <p className="line">{config.hostLine || (isWedding ? T('requestPleasure') : T('anniversaryLine'))}</p>
+              <p className="line">{config.hostLine || defaultLine}</p>
             </>
           )}
         </section>

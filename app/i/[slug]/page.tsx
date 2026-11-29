@@ -25,7 +25,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!inv) return { title: 'Invitation not found', robots: { index: false } };
   const c = inv.config;
   const names = c.names.join(' & ');
-  const kind = c.occasion === 'wedding' ? 'wedding' : c.occasion === 'birthday' ? 'birthday' : 'anniversary';
+  const kindMap = {
+    wedding: 'wedding',
+    engagement: 'engagement',
+    birthday: 'birthday',
+    anniversary: 'anniversary',
+    housewarming: 'housewarming',
+    celebration: 'celebration',
+  };
+  const kind = kindMap[c.occasion] ?? 'celebration';
   const title = c.occasion === 'birthday' ? `${names}'s birthday invitation` : `${names} · ${kind} invitation`;
   const description = `${nice(c.dateTime)} · ${c.venue.name}`;
   return {
