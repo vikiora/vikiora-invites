@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { siteUrl } from '@/lib/util';
 import { GUIDES } from '@/lib/guides';
-import { TEMPLATES } from '@/lib/templates';
+import { getTemplates } from '@/lib/templates';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();
@@ -9,6 +9,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     ...pages,
     ...GUIDES.map((g) => ({ url: `${base}/guides/${g.slug}` })),
-    ...TEMPLATES.map((t) => ({ url: `${base}/demo/${t.id}` })),
+    ...getTemplates().map((t) => ({ url: `${base}/demo/${t.id}` })),
   ];
 }

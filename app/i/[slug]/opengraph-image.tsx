@@ -36,36 +36,36 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const { slug } = await params;
   const inv = await getInvitationBySlug(slug);
   const tpl = inv ? getTemplate(inv.config.template) : undefined;
-  const th = tpl?.theme;
+  const colors = tpl?.colors ?? ['#7d1f3d', '#b43a5c', '#e4c98f'];
   const isHi = inv?.config.language === 'hi';
-  const bg = th ? `linear-gradient(135deg, ${th.accent2}, ${th.accent})` : 'linear-gradient(135deg,#7d1f3d,#b43a5c)';
+  const bg = `linear-gradient(135deg, ${colors[0]}, ${colors[1] ?? colors[0]})`;
   const names = inv ? inv.config.names.join('  &  ') : 'Invitation';
   const label = inv
     ? (isHi
-        ? {
-            wedding: 'शुभ विवाह निमंत्रण',
-            engagement: 'सगाई समारोह निमंत्रण',
-            birthday: 'जन्मदिन निमंत्रण',
-            anniversary: 'वर्षगांठ निमंत्रण',
-            housewarming: 'गृह प्रवेश निमंत्रण',
-            celebration: 'विशेष उत्सव निमंत्रण',
-          }
-        : {
-            wedding: 'You are invited to the wedding of',
-            engagement: 'You are invited to the engagement of',
-            birthday: 'You are invited to the birthday of',
-            anniversary: 'You are invited to the anniversary of',
-            housewarming: 'You are invited to the housewarming of',
-            celebration: 'You are invited to celebrate with',
-          }
-      )[inv.config.occasion]
+      ? {
+        wedding: 'शुभ विवाह निमंत्रण',
+        engagement: 'सगाई समारोह निमंत्रण',
+        birthday: 'जन्मदिन निमंत्रण',
+        anniversary: 'वर्षगांठ निमंत्रण',
+        housewarming: 'गृह प्रवेश निमंत्रण',
+        celebration: 'विशेष उत्सव निमंत्रण',
+      }
+      : {
+        wedding: 'You are invited to the wedding of',
+        engagement: 'You are invited to the engagement of',
+        birthday: 'You are invited to the birthday of',
+        anniversary: 'You are invited to the anniversary of',
+        housewarming: 'You are invited to the housewarming of',
+        celebration: 'You are invited to celebrate with',
+      }
+    )[inv.config.occasion]
     : '';
   const date = inv
     ? new Intl.DateTimeFormat(isHi ? 'hi-IN' : 'en-IN', {
       timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     }).format(new Date(inv.config.dateTime))
     : '';
-  const gold = th?.gold ?? '#e4c98f';
+  const gold = colors[1] ?? '#e4c98f';
   const fonts = getOgFonts();
   const fontFamily = fonts.length ? `${fonts.map((f) => f.name).join(', ')}, sans-serif` : 'sans-serif';
 

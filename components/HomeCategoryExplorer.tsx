@@ -2,13 +2,12 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Occasion } from '@/lib/types';
-import type { Template } from '@/lib/template-types';
-import { OCCASIONS } from '@/lib/templates';
+import { OCCASIONS, type TemplateMeta } from '@/lib/occasions';
 import TemplateCard from './TemplateCard';
 
 type Selection = Occasion | 'all' | null;
 
-export default function HomeCategoryExplorer({ templates }: { templates: Template[] }) {
+export default function HomeCategoryExplorer({ templates }: { templates: TemplateMeta[] }) {
   const [selected, setSelected] = useState<Selection>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
 

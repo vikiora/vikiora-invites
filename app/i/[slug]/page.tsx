@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getGuestByCode, getInvitationBySlug } from '@/lib/db';
 import { PLANS, effectivePlanId } from '@/lib/plans';
+import { getTemplate, getAllTemplateRecords } from '@/lib/templates';
 import { TRACKS } from '@/lib/music';
 import { BRAND } from '@/lib/brand';
 import { siteUrl } from '@/lib/util';
-import InvitationView from '@/components/InvitationView';
+import TemplateRenderer from '@/components/TemplateRenderer';
 import AdSlot from '@/components/AdSlot';
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +16,6 @@ function nice(iso: string) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
 }
 
-/**
- * The preview card in WhatsApp is built from this. It is the same for every guest on purpose:
- * Meta advises that og:url must not carry guest-specific values. The image comes from ./opengraph-image.tsx.
- */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const inv = await getInvitationBySlug(slug);
@@ -50,11 +47,14 @@ export default async function InvitationPage({ params, searchParams }: Props) {
   const { g } = await searchParams;
   const inv = await getInvitationBySlug(slug);
   if (!inv) notFound();
+  const tpl = getTemplate(inv.config.template) ?? getAllTemplateRecords()[0];
+  if (!tpl) notFound();
   const planId = effectivePlanId(inv.plan);
   const plan = PLANS[planId];
   const guestRow = g && plan.personalLinks ? await getGuestByCode(inv.id, g) : null;
   return (
-    <InvitationView
+    <TemplateRenderer
+      rawHtml={tpl.html}
       config={inv.config}
       plan={planId}
       slug={inv.slug}

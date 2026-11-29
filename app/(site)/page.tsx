@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { TEMPLATES } from '@/lib/templates';
+import { getTemplates } from '@/lib/templates';
 import { BRAND } from '@/lib/brand';
 import HomeCategoryExplorer from '@/components/HomeCategoryExplorer';
 
@@ -63,6 +63,7 @@ const FAQS = [
 ];
 
 export default function HomePage() {
+  const templates = getTemplates();
   return (
     <>
       {/* Hero */}
@@ -104,7 +105,7 @@ export default function HomePage() {
                   Ananya
                 </div>
                 <div className="hp-date">Fri, 12 Feb 2027 · Jaipur</div>
-                <Link className="hp-demo-btn" href="/demo/royal-envelope">Try Interactive Demo &rarr;</Link>
+                <Link className="hp-demo-btn" href="/demo/royal-durbar">Try Interactive Demo &rarr;</Link>
               </div>
               <div className="hp-events">
                 <span>Haldi</span>
@@ -142,10 +143,10 @@ export default function HomePage() {
               Pick an occasion below to browse all matching animated templates — from royal multi-day weddings to 25th &amp; 50th anniversaries, Griha Pravesh housewarmings, engagements, and birthdays.
             </p>
           </div>
-          <Link className="btn small" href="/templates">All {TEMPLATES.length} templates &rarr;</Link>
+          <Link className="btn small" href="/templates">All {templates.length} templates &rarr;</Link>
         </div>
 
-        <HomeCategoryExplorer templates={TEMPLATES} />
+        <HomeCategoryExplorer templates={templates} />
       </section>
 
       {/* Features Bento */}

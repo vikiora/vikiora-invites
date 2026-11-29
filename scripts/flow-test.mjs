@@ -15,8 +15,20 @@ function check(name, cond, extra = '') {
 const post = (path, body, method = 'POST') =>
   fetch(BASE + path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
+const decodeHtml = (s) => s
+  .replace(/&quot;/g, '"')
+  .replace(/&#x27;|&#39;/g, "'")
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&amp;/g, '&');
+
+const extractSrcDoc = (html) => {
+  const m = html.match(/srcdoc="([^"]*)"/i);
+  return m ? decodeHtml(m[1]) : html;
+};
+
 const config = {
-  occasion: 'wedding', template: 'royal-rose', language: 'en',
+  occasion: 'wedding', template: 'royal-durbar', language: 'en',
   names: ['Aarav', 'Ananya'], parents: ['Mr. A Sharma', 'Mr. V Mehta'],
   dateTime: '2027-02-12T20:30',
   venue: { name: 'Raj Vilas Palace', address: 'Amer Road, Jaipur', mapQuery: 'Raj Vilas Palace Jaipur' },
@@ -72,10 +84,11 @@ async function main() {
   check('page has og:title', /property="og:title"/.test(html));
   check('page has og:image', /property="og:image"/.test(html));
   check('og:url has no guest code', new RegExp(`property="og:url" content="[^"]*/i/${slug}"`).test(html));
+  let doc = extractSrcDoc(html);
   if (STAGE === 'free') {
-    check('pricing off: shows all event cards immediately', (html.match(/class="inv-fcard"/g) || []).length === 2);
-    check('pricing off: hides watermark footer', !/Create your own invitation free/.test(html));
-    check('pricing off: shows RSVP immediately', /Will you join us/.test(html));
+    check('pricing off: shows all event cards immediately', (doc.match(/data-event-card="true"/g) || []).length === 2);
+    check('pricing off: hides watermark footer', /data-has-ads="false"/.test(html));
+    check('pricing off: shows RSVP immediately', /data-has-rsvp="true"/.test(html));
     const stripScripts = (s) => s.replace(/<script[\s\S]*?<\/script>/gi, '');
     const pr = stripScripts(await (await fetch(`${BASE}/pricing`)).text());
     check('pricing off: /pricing has no rupee prices', !/₹|\bRs\.?\s?\d/.test(pr));
@@ -84,9 +97,9 @@ async function main() {
     const mg = await (await fetch(`${BASE}/manage/${manageKey}`)).text();
     check('pricing off: dashboard has no Pay by UPI button', !/Pay by UPI/.test(mg));
   } else {
-    check('free plan shows only 1 event card', (html.match(/class="inv-fcard"/g) || []).length === 1, String((html.match(/class="inv-fcard"/g) || []).length));
-    check('free plan shows the watermark footer', /Create your own invitation free/.test(html));
-    check('free plan hides RSVP', !/Will you join us/.test(html));
+    check('free plan shows only 1 event card', (doc.match(/data-event-card="true"/g) || []).length === 1, String((doc.match(/data-event-card="true"/g) || []).length));
+    check('free plan shows the watermark footer', /data-has-ads="true"/.test(html));
+    check('free plan hides RSVP', /data-has-rsvp="false"/.test(html));
   }
   r = await fetch(`${BASE}/i/${slug}/opengraph-image`);
   const og = Buffer.from(await r.arrayBuffer());
@@ -164,15 +177,17 @@ async function main() {
 
   r = await fetch(`${BASE}/i/${slug}?g=${guestCode}`);
   html = await r.text();
-  check('personal link greets the guest by name', /Dear Ramesh Mama|Dear Sunita Aunty|Dear Kiran/.test(html));
-  check('personal page shows no watermark footer', !/Create your own invitation free/.test(html));
+  doc = extractSrcDoc(html);
+  check('personal link greets the guest by name', /Ramesh Mama|Sunita Aunty|Kiran/.test(doc));
+  check('personal page shows no watermark footer', /data-has-ads="false"/.test(html));
   if (STAGE !== 'free') {
-    check('Personal plan still shows 1 event card', (html.match(/class="inv-fcard"/g) || []).length === 1);
+    check('Personal plan still shows 1 event card', (doc.match(/data-event-card="true"/g) || []).length === 1);
   }
-  check('Personal plan shows RSVP', /Will you join us/.test(html));
+  check('Personal plan shows RSVP', /data-has-rsvp="true"/.test(html));
   r = await fetch(`${BASE}/i/${slug}?g=WRONGCODE12`);
   html = await r.text();
-  check('wrong guest code shows the invitation without a greeting', r.status === 200 && !/Dear /.test(html));
+  doc = extractSrcDoc(html);
+  check('wrong guest code shows the invitation without a greeting', r.status === 200 && !/Ramesh Mama|Sunita Aunty|Kiran/.test(doc));
 
   // Tracking and RSVP
   r = await post('/api/track', { slug, g: guestCode, type: 'opened' });
@@ -207,8 +222,9 @@ async function main() {
   check('saves the video on the invitation', r.status === 200);
   r = await fetch(`${BASE}/i/${slug}`);
   html = await r.text();
-  check('Family page shows both events', (html.match(/class="inv-fcard"/g) || []).length === 2);
-  check('Family page includes the video', /<video[^>]+src="[^"]+\.mp4"/.test(html));
+  doc = extractSrcDoc(html);
+  check('Family page shows both events', (doc.match(/data-event-card="true"/g) || []).length === 2);
+  check('Family page includes the video', /<video[^>]+src="[^"]+\.mp4"/.test(doc));
   r = await fetch(v.fileUrl.replace(/^https?:\/\/[^/]+/, BASE), { headers: { range: 'bytes=0-9' } });
   check('video supports range requests (206)', r.status === 206);
 

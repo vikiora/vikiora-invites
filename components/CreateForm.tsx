@@ -1,12 +1,12 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import InvitationView, { type TrackInfo } from './InvitationView';
-import { TEMPLATES, OCCASIONS, getTemplate, isCoupleOccasion, type Template } from '@/lib/templates';
+import TemplateRenderer, { type TrackInfo } from './TemplateRenderer';
+import { OCCASIONS, isCoupleOccasion, type TemplateMeta } from '@/lib/occasions';
 import { PLANS, PLAN_ORDER } from '@/lib/plans';
 import type { InviteConfig, PlanId } from '@/lib/types';
 
-function blank(tpl: Template): InviteConfig {
+function blank(tpl: TemplateMeta): InviteConfig {
   const o = tpl.occasion;
   const couple = isCoupleOccasion(o);
   const defaultEvent =
@@ -25,21 +25,6 @@ function blank(tpl: Template): InviteConfig {
     venue: { name: '', address: '', mapQuery: '' },
     events: [{ name: defaultEvent, when: '', where: '', dressCode: '' }],
     photos: [], video: null, music: null, closingLine: '', hashtag: '',
-  };
-}
-
-/** The preview shows sample text wherever a field is still empty. */
-function withSample(c: InviteConfig, s: InviteConfig): InviteConfig {
-  return {
-    ...c,
-    names: c.names.map((n, i) => n.trim() || s.names[i] || ''),
-    parents: c.parents?.map((p, i) => p.trim() || s.parents?.[i] || ''),
-    hostLine: c.hostLine?.trim() || undefined,
-    dateTime: c.dateTime || s.dateTime,
-    venue: { name: c.venue.name || s.venue.name, address: c.venue.address || s.venue.address, mapQuery: c.venue.mapQuery },
-    events: c.events.map((e, i) => ({ name: e.name || s.events[i]?.name || 'Event', when: e.when || s.events[i]?.when || 'Date and time', where: e.where || s.events[i]?.where || c.venue.name || s.venue.name, dressCode: e.dressCode })),
-    closingLine: c.closingLine?.trim() || s.closingLine,
-    age: c.age ?? (c.occasion === 'birthday' ? s.age : undefined),
   };
 }
 
@@ -65,9 +50,19 @@ async function shrink(file: File): Promise<Blob> {
 
 type Saved = { key: string; slug: string; title: string };
 
-export default function CreateForm({ initialTemplate, editKey, tracks, pricingEnabled = false }: { initialTemplate: string; editKey?: string; tracks: TrackInfo[]; pricingEnabled?: boolean }) {
+type CreateFormProps = {
+  initialTemplate: string;
+  editKey?: string;
+  tracks: TrackInfo[];
+  pricingEnabled?: boolean;
+  templates: TemplateMeta[];
+  templateHtmlById: Record<string, string>;
+};
+
+export default function CreateForm({ initialTemplate, editKey, tracks, pricingEnabled = false, templates, templateHtmlById }: CreateFormProps) {
   const router = useRouter();
-  const startTpl = getTemplate(initialTemplate) ?? TEMPLATES[0];
+  const findTpl = (id: string) => templates.find((t) => t.id === id);
+  const startTpl = findTpl(initialTemplate) ?? templates[0];
   const defaultPlan: PlanId = pricingEnabled ? 'free' : 'family';
   const [cfg, setCfg] = useState<InviteConfig>(() => blank(startTpl));
   const [plan, setPlan] = useState<PlanId>(defaultPlan);
@@ -82,7 +77,7 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
   const [showPreview, setShowPreview] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const [saved, setSaved] = useState<Saved[]>([]);
-  const tpl = getTemplate(cfg.template) ?? startTpl;
+  const tpl = findTpl(cfg.template) ?? startTpl;
 
   useEffect(() => {
     try { setSaved(JSON.parse(localStorage.getItem('my-invitations') || '[]')); } catch { /* storage blocked */ }
@@ -106,13 +101,12 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
     setCfg((c) => ({ ...c, events: c.events.map((e, j) => (j === i ? { ...e, [k]: v } : e)) }));
 
   const changeTemplate = (id: string) => {
-    const next = getTemplate(id);
+    const next = findTpl(id);
     if (!next) return;
+    setReplayKey(0);
     if (next.occasion === cfg.occasion) { set('template', id); return; }
     setCfg({ ...blank(next), language: cfg.language });
   };
-
-  const preview = useMemo(() => withSample(cfg, tpl.sample), [cfg, tpl]);
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
@@ -169,8 +163,17 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
 
   const frame = (
     <>
-      <div className="frame"><div className="frame-scroll">
-        <InvitationView key={`${tpl.id}-${previewPlan}`} config={preview} plan={previewPlan} slug="preview" guest={null} mode="preview" tracks={tracks} replayKey={replayKey} />
+      <div className="frame"><div className="frame-scroll" style={{ overflow: 'hidden' }}>
+        <TemplateRenderer
+          rawHtml={templateHtmlById[tpl.id] || ''}
+          config={cfg}
+          plan={previewPlan}
+          slug="preview"
+          guest={null}
+          mode="preview"
+          tracks={tracks}
+          replayKey={replayKey}
+        />
       </div></div>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
         <span className="frame-note" style={{ margin: 0 }}>Sample text shows where a field is empty.</span>
@@ -202,7 +205,7 @@ export default function CreateForm({ initialTemplate, editKey, tracks, pricingEn
               <div className="field"><label htmlFor="tpl">Template</label>
                 <select id="tpl" value={cfg.template} onChange={(e) => changeTemplate(e.target.value)}>
                   {OCCASIONS.map((o) => {
-                    const list = TEMPLATES.filter((t) => t.occasion === o.id);
+                    const list = templates.filter((t) => t.occasion === o.id);
                     if (!list.length) return null;
                     return (
                       <optgroup key={o.id} label={o.label}>

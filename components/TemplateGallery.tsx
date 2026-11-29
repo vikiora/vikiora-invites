@@ -1,13 +1,12 @@
 'use client';
 import { useState } from 'react';
 import type { Occasion } from '@/lib/types';
-import type { Template } from '@/lib/template-types';
-import { OCCASIONS, isOccasion } from '@/lib/templates';
+import { OCCASIONS, isOccasion, type TemplateMeta } from '@/lib/occasions';
 import TemplateCard from './TemplateCard';
 
 type Filter = 'all' | Occasion;
 
-export default function TemplateGallery({ templates, initialOccasion }: { templates: Template[]; initialOccasion?: string }) {
+export default function TemplateGallery({ templates, initialOccasion }: { templates: TemplateMeta[]; initialOccasion?: string }) {
   const [filter, setFilter] = useState<Filter>(isOccasion(initialOccasion) ? initialOccasion : 'all');
   const visible = filter === 'all' ? templates : templates.filter((t) => t.occasion === filter);
 
