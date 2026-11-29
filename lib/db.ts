@@ -1,0 +1,119 @@
+import type { GuestRow, InvitationRow } from './types';
+
+type Row = Record<string, any>;
+interface Client {
+  query(sql: string, params?: any[]): Promise<{ rows: Row[] }>;
+}
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS invitations (
+    id TEXT PRIMARY KEY,
+    slug TEXT UNIQUE NOT NULL,
+    manage_key TEXT UNIQUE NOT NULL,
+    template TEXT NOT NULL,
+    occasion TEXT NOT NULL,
+    config JSONB NOT NULL,
+    plan TEXT NOT NULL DEFAULT 'free',
+    owner_name TEXT,
+    owner_phone TEXT,
+    event_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    paid_at TIMESTAMPTZ,
+    consent_at TIMESTAMPTZ
+  )`,
+  `CREATE TABLE IF NOT EXISTS guests (
+    id TEXT PRIMARY KEY,
+    invitation_id TEXT NOT NULL REFERENCES invitations(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    relationship TEXT,
+    phone TEXT,
+    code TEXT UNIQUE NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS guests_inv ON guests(invitation_id)`,
+  `CREATE TABLE IF NOT EXISTS rsvps (
+    id TEXT PRIMARY KEY,
+    invitation_id TEXT NOT NULL REFERENCES invitations(id) ON DELETE CASCADE,
+    guest_id TEXT REFERENCES guests(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    reply TEXT NOT NULL,
+    people INT NOT NULL DEFAULT 1,
+    note TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS rsvps_inv ON rsvps(invitation_id)`,
+  `CREATE TABLE IF NOT EXISTS events (
+    id BIGSERIAL PRIMARY KEY,
+    invitation_id TEXT NOT NULL REFERENCES invitations(id) ON DELETE CASCADE,
+    guest_id TEXT REFERENCES guests(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    ua TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS events_inv ON events(invitation_id, type)`,
+  `CREATE TABLE IF NOT EXISTS payments (
+    id TEXT PRIMARY KEY,
+    invitation_id TEXT NOT NULL REFERENCES invitations(id) ON DELETE CASCADE,
+    plan TEXT NOT NULL,
+    amount_paise INT NOT NULL,
+    gateway_order_id TEXT,
+    gateway_payment_id TEXT,
+    status TEXT NOT NULL DEFAULT 'created',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS payments_order ON payments(gateway_order_id)`,
+];
+
+const g = globalThis as unknown as { __db?: Promise<Client> };
+
+async function init(): Promise<Client> {
+  let client: Client;
+  if (process.env.DATABASE_URL) {
+    const { Pool } = await import('pg');
+    const pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 5,
+      ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined,
+    });
+    client = { query: (s, p) => pool.query(s, p) as unknown as Promise<{ rows: Row[] }> };
+  } else {
+    // Local testing: a Postgres that runs inside the app and saves to ./.data/pglite
+    const { PGlite } = await import('@electric-sql/pglite');
+    const { mkdirSync } = await import('fs');
+    const dir = process.env.PGLITE_DIR || './.data/pglite';
+    mkdirSync(dir, { recursive: true });
+    const db = new PGlite(dir);
+    await db.waitReady;
+    client = {
+      query: async (s, p) => {
+        const r = await db.query(s, p);
+        return { rows: r.rows as Row[] };
+      },
+    };
+  }
+  for (const stmt of SCHEMA) await client.query(stmt);
+  return client;
+}
+
+export function db(): Promise<Client> {
+  if (!g.__db) g.__db = init();
+  return g.__db;
+}
+
+export async function q<T = Row>(sql: string, params: any[] = []): Promise<T[]> {
+  const c = await db();
+  return (await c.query(sql, params)).rows as T[];
+}
+
+export async function one<T = Row>(sql: string, params: any[] = []): Promise<T | null> {
+  const rows = await q<T>(sql, params);
+  return rows[0] ?? null;
+}
+
+export const getInvitationBySlug = (slug: string) =>
+  one<InvitationRow>('SELECT * FROM invitations WHERE slug=$1', [slug]);
+export const getInvitationByKey = (key: string) =>
+  one<InvitationRow>('SELECT * FROM invitations WHERE manage_key=$1', [key]);
+export const getGuestByCode = (invitationId: string, code: string) =>
+  one<GuestRow>('SELECT * FROM guests WHERE invitation_id=$1 AND code=$2', [invitationId, code]);

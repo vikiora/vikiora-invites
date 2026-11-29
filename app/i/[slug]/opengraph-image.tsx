@@ -1,0 +1,75 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { ImageResponse } from 'next/og';
+import { getInvitationBySlug } from '@/lib/db';
+import { getTemplate } from '@/lib/templates';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const size = { width: 1200, height: 630 };
+export const contentType = 'image/png';
+export const alt = 'Invitation';
+
+type FontSpec = { name: string; data: Buffer; style: 'normal'; weight: 400 };
+let cachedFonts: FontSpec[] | undefined;
+
+function getOgFonts(): FontSpec[] {
+  if (cachedFonts !== undefined) return cachedFonts;
+  const list: FontSpec[] = [];
+  const load = (name: string, file: string) => {
+    try {
+      const data = readFileSync(join(process.cwd(), 'public', 'fonts', file));
+      list.push({ name, data, style: 'normal', weight: 400 });
+    } catch { /* optional fallback */ }
+  };
+  load('NotoLatin', 'NotoSans-Regular.ttf');
+  load('NotoDevanagari', 'NotoSansDevanagari-Regular.ttf');
+  cachedFonts = list;
+  return list;
+}
+
+/**
+ * The cover image WhatsApp shows. 1200x630, a small PNG (well under Meta's 600 KB limit).
+ * Bundles NotoSans-Regular.ttf and NotoSansDevanagari-Regular.ttf so both Latin and Devanagari render cleanly offline.
+ */
+export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const inv = await getInvitationBySlug(slug);
+  const tpl = inv ? getTemplate(inv.config.template) : undefined;
+  const th = tpl?.theme;
+  const isHi = inv?.config.language === 'hi';
+  const bg = th ? `linear-gradient(135deg, ${th.accent2}, ${th.accent})` : 'linear-gradient(135deg,#7d1f3d,#b43a5c)';
+  const names = inv ? inv.config.names.join('  &  ') : 'Invitation';
+  const label = inv
+    ? (isHi
+        ? { wedding: 'शुभ विवाह निमंत्रण', birthday: 'जन्मदिन निमंत्रण', anniversary: 'वर्षगांठ निमंत्रण' }
+        : { wedding: 'You are invited to the wedding of', birthday: 'You are invited to the birthday of', anniversary: 'You are invited to the anniversary of' }
+      )[inv.config.occasion]
+    : '';
+  const date = inv
+    ? new Intl.DateTimeFormat(isHi ? 'hi-IN' : 'en-IN', {
+        timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      }).format(new Date(inv.config.dateTime))
+    : '';
+  const gold = th?.gold ?? '#e4c98f';
+  const fonts = getOgFonts();
+  const fontFamily = fonts.length ? `${fonts.map((f) => f.name).join(', ')}, sans-serif` : 'sans-serif';
+
+  return new ImageResponse(
+    (
+      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: bg, padding: 40, fontFamily }}>
+        <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: `3px solid ${gold}`, borderRadius: 24, color: '#fff', textAlign: 'center', padding: 40 }}>
+          <div style={{ fontSize: 28, letterSpacing: isHi ? 0 : 6, textTransform: isHi ? 'none' : 'uppercase', opacity: 0.9, display: 'flex' }}>{label}</div>
+          <div style={{ fontSize: names.length > 22 ? 78 : 104, marginTop: 24, lineHeight: 1.15, display: 'flex' }}>{names}</div>
+          <div style={{ width: 120, height: 3, background: gold, marginTop: 34, display: 'flex' }} />
+          <div style={{ fontSize: 34, marginTop: 30, display: 'flex' }}>{date}</div>
+          <div style={{ fontSize: 28, marginTop: 10, opacity: 0.9, display: 'flex' }}>{inv?.config.venue.name}</div>
+        </div>
+      </div>
+    ),
+    {
+      ...size,
+      ...(fonts.length ? { fonts } : {}),
+    },
+  );
+}

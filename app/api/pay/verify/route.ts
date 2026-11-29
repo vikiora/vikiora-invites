@@ -1,0 +1,24 @@
+import { one, q } from '@/lib/db';
+import { applyPlan } from '@/lib/service';
+import { verifyCheckoutSignature } from '@/lib/payments';
+import { PAYMENTS_DISABLED_MSG, isPricingEnabled } from '@/lib/plans';
+import { err, json } from '@/lib/util';
+import type { PlanId } from '@/lib/types';
+
+/** Body: { orderId, paymentId, signature } from Razorpay Checkout. The plan unlocks only if the signature is genuine. */
+export async function POST(req: Request) {
+  if (!isPricingEnabled()) return err(PAYMENTS_DISABLED_MSG, 503);
+  const b = await req.json().catch(() => null);
+  if (!b?.orderId || !b?.paymentId || !b?.signature) return err('Missing payment details.');
+  if (!verifyCheckoutSignature(String(b.orderId), String(b.paymentId), String(b.signature))) return err('Payment could not be verified.', 400);
+  const pay = await one<{ id: string; invitation_id: string; plan: PlanId; status: string }>(
+    'SELECT id, invitation_id, plan, status FROM payments WHERE gateway_order_id=$1',
+    [String(b.orderId)],
+  );
+  if (!pay) return err('Unknown order.', 404);
+  if (pay.status !== 'paid') {
+    await q(`UPDATE payments SET status='paid', gateway_payment_id=$2 WHERE id=$1`, [pay.id, String(b.paymentId)]);
+    await applyPlan(pay.invitation_id, pay.plan);
+  }
+  return json({ ok: true });
+}
