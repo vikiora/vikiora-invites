@@ -1,7 +1,8 @@
-import { DICT, type Dict } from './i18n';
+import { DICT, getDict, type Dict } from './i18n';
 import type { EventItem, GuestView, InviteConfig, PlanId } from './types';
 import { PLANS } from './plans';
 import { isCoupleOccasion } from './occasions';
+import { buildTemplateLocaleContract } from './locale-registry';
 
 /** Strict HTML entity escaping for every customer-supplied text string. */
 export function escapeHtml(raw: string): string {
@@ -54,18 +55,26 @@ type ScalarMap = Record<string, string>;
 export function compileTemplate(rawHtml: string, opts: CompileOptions): string {
   const { config, plan: planId, guest, preview = false, skipGate = false } = opts;
   const plan = PLANS[planId] ?? PLANS.free;
-  const lang = config.language === 'hi' ? 'hi' : 'en';
-  const dict: Dict = DICT[lang] ?? DICT.en;
-  const loc = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const contract = buildTemplateLocaleContract(config.country || 'IN', config.language);
+  const lang = contract.language;
+  const dict: Dict = getDict(lang);
+  const loc = config.locale || contract.locale;
+  const tz = config.country ? contract.timeZone : 'Asia/Kolkata';
 
   // Strip the top metadata comment block before rendering
   let html = rawHtml.replace(/^\s*<!--[\s\S]*?-->\s*/, '');
 
-  // Date & time formatting in Asia/Kolkata
+  // Date & time formatting using the resolved locale and timezone
   const dt = config.dateTime ? new Date(config.dateTime) : null;
   const validDt = dt && !Number.isNaN(dt.getTime()) ? dt : null;
-  const fmt = (o: Intl.DateTimeFormatOptions) =>
-    validDt ? new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Kolkata', ...o }).format(validDt) : '';
+  const fmt = (o: Intl.DateTimeFormatOptions) => {
+    if (!validDt) return '';
+    try {
+      return new Intl.DateTimeFormat(loc, { timeZone: tz, ...o }).format(validDt);
+    } catch {
+      return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...o }).format(validDt);
+    }
+  };
 
   const name1 = (config.names[0] ?? '').trim();
   const name2 = (config.names[1] ?? '').trim();
@@ -113,7 +122,10 @@ export function compileTemplate(rawHtml: string, opts: CompileOptions): string {
     hashtag: escapeHtml((config.hashtag ?? '').trim()),
     guestName: escapeHtml(personalGuest),
     video: videoUrl,
-    lang,
+    lang: escapeHtml(lang),
+    locale: escapeHtml(loc),
+    dir: contract.dir,
+    country: escapeHtml(contract.country),
   };
 
   const isTruthy = (key: string, scope: ScalarMap): boolean => {
@@ -194,13 +206,35 @@ export function compileTemplate(rawHtml: string, opts: CompileOptions): string {
   // 4. Resolve remaining {{t.*}} and {{key|Default}} placeholders
   html = resolveTokens(html, scalars);
 
-  // 5. Inject lang / preview / reduced-motion attributes on <html> and <body>
+  // 5. Inject lang / dir / script font / locale contract metadata without overriding template design
   html = html.replace(/<html([^>]*)>/i, (_m, attrs: string) => {
-    const cleaned = attrs.replace(/\slang="[^"]*"/i, '');
-    return `<html${cleaned} lang="${lang}">`;
+    const cleaned = attrs.replace(/\s(lang|dir)="[^"]*"/gi, '');
+    return `<html${cleaned} lang="${escapeHtml(loc)}" dir="${contract.dir}">`;
   });
 
-  const bodyAttrs = `${preview ? ' data-preview="true"' : ''}${skipGate ? ' data-skip-gate="true"' : ''}${lang === 'hi' ? ' data-lang="hi"' : ''}`;
+  const headInjections: string[] = [];
+  if (contract.googleFontsUrl) {
+    headInjections.push(`<link rel="stylesheet" href="${escapeHtml(contract.googleFontsUrl)}" />`);
+  }
+  const safeContractJson = JSON.stringify({
+    country: contract.country,
+    language: contract.language,
+    locale: loc,
+    dir: contract.dir,
+    fontFamily: contract.fontFamily,
+    timeZone: tz,
+  }).replace(/</g, '\\u003c');
+  headInjections.push(`<script type="application/json" id="vikiora-locale-contract">${safeContractJson}</script>`);
+  if (contract.dir === 'rtl' || contract.googleFontsUrl) {
+    headInjections.push(
+      `<style>:root{--vk-locale-font:${contract.fontFamily}}body[data-dir="rtl"]{direction:rtl}body[data-script-font="true"]{font-family:var(--vk-locale-font),inherit}</style>`,
+    );
+  }
+  if (headInjections.length && /<\/head>/i.test(html)) {
+    html = html.replace(/<\/head>/i, `${headInjections.join('\n')}\n</head>`);
+  }
+
+  const bodyAttrs = `${preview ? ' data-preview="true"' : ''}${skipGate ? ' data-skip-gate="true"' : ''} data-lang="${escapeHtml(lang)}" data-locale="${escapeHtml(loc)}" data-dir="${contract.dir}"${contract.googleFontsUrl ? ' data-script-font="true"' : ''}`;
   if (/<body[^>]*>/i.test(html)) {
     html = html.replace(/<body([^>]*)>/i, (_m, attrs: string) => `<body${attrs}${bodyAttrs}>`);
   }

@@ -6,6 +6,7 @@ import { join } from 'path';
 import type { InviteConfig, Language, Occasion } from './types';
 import type { TemplateMeta, TemplateRecord, TemplateTier } from './template-types';
 import { OCCASIONS, OCCASION_IDS, OCCASION_LABEL, isCoupleOccasion, isOccasion } from './occasions';
+import { BUNDLED_TEMPLATE_FILES } from './templates.generated';
 
 export { OCCASIONS, OCCASION_IDS, OCCASION_LABEL, isCoupleOccasion, isOccasion };
 export type { TemplateMeta, TemplateRecord, TemplateTier };
@@ -48,21 +49,31 @@ function parseHeader(fileName: string, html: string): TemplateRecord | null {
 }
 
 function loadAll(): TemplateRecord[] {
+  const records: TemplateRecord[] = [];
   let files: string[] = [];
   try {
     files = readdirSync(TEMPLATES_DIR)
       .filter((f) => f.endsWith('.html'))
       .sort((a, b) => a.localeCompare(b));
   } catch {
-    return [];
+    files = [];
   }
-  const records: TemplateRecord[] = [];
-  for (const f of files) {
-    try {
-      const html = readFileSync(join(TEMPLATES_DIR, f), 'utf8');
-      const rec = parseHeader(f, html);
-      if (rec) records.push(rec);
-    } catch { /* skip unreadable file */ }
+
+  if (files.length > 0) {
+    for (const f of files) {
+      try {
+        const html = readFileSync(join(TEMPLATES_DIR, f), 'utf8');
+        const rec = parseHeader(f, html);
+        if (rec) records.push(rec);
+      } catch { /* skip unreadable file */ }
+    }
+    if (records.length > 0) return records;
+  }
+
+  // Fallback for serverless runtimes (Cloudflare Workers) where data/templates is bundled at build time
+  for (const entry of BUNDLED_TEMPLATE_FILES) {
+    const rec = parseHeader(entry.fileName, entry.html);
+    if (rec) records.push(rec);
   }
   return records;
 }

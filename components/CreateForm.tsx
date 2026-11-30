@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import TemplateRenderer, { type TrackInfo } from './TemplateRenderer';
 import UpgradeModal from './UpgradeModal';
 import CelebrationConcluded from './CelebrationConcluded';
+import PersonalizeLocaleSection from './PersonalizeLocaleSection';
+import { useLocale } from './LocaleProvider';
 import { OCCASIONS, isCoupleOccasion, type TemplateMeta } from '@/lib/occasions';
 import {
   PLAN_ORDER,
@@ -88,6 +90,7 @@ export default function CreateForm({
   templateHtmlById,
 }: CreateFormProps) {
   const router = useRouter();
+  const { country: globalCountry, language: globalLanguage, contract: globalContract } = useLocale();
   const findTpl = (id: string) => templates.find((t) => t.id === id);
   const startTpl = findTpl(initialTemplate) ?? templates[0];
   const [cfg, setCfg] = useState<InviteConfig>(() => blank(startTpl));
@@ -136,6 +139,26 @@ export default function CreateForm({
       }
     } catch { /* storage blocked */ }
   }, [editKey, initialPlan]);
+
+  // Keep new invitations synced with global Country & Language selector without resetting template or form fields
+  useEffect(() => {
+    if (editKey) return;
+    setCfg((prev) => {
+      if (
+        prev.language === globalLanguage &&
+        prev.country === globalCountry &&
+        prev.locale === globalContract.locale
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        language: globalLanguage,
+        country: globalCountry,
+        locale: globalContract.locale,
+      };
+    });
+  }, [editKey, globalCountry, globalLanguage, globalContract.locale]);
 
   useEffect(() => {
     if (!editKey) return;
@@ -399,30 +422,38 @@ export default function CreateForm({
       <div className="create">
         <form onSubmit={save} noValidate>
           <div className="panel" style={{ marginTop: 0 }}>
-            <h3>Template and language</h3>
-            <div className="two">
-              <div className="field"><label htmlFor="tpl">Template</label>
-                <select id="tpl" value={cfg.template} onChange={(e) => changeTemplate(e.target.value)}>
-                  {OCCASIONS.map((o) => {
-                    const list = templates.filter((t) => t.occasion === o.id);
-                    if (!list.length) return null;
-                    return (
-                      <optgroup key={o.id} label={o.label}>
-                        {list.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name} ({planConfig[requiredPlanForTier(t.tier)].shortName}{!canUseTemplateTier(plan, t.tier) ? ' · Locked' : ''})
-                          </option>
-                        ))}
-                      </optgroup>
-                    );
-                  })}
-                </select>
-                {!editKey && <span className="hint">Changing to another occasion clears the form.</span>}
-              </div>
-              <div className="field"><label htmlFor="lang">Language of the invitation</label>
-                <select id="lang" value={cfg.language} onChange={(e) => set('language', e.target.value === 'hi' ? 'hi' : 'en')}>
-                  <option value="en">English</option><option value="hi">Hindi</option>
-                </select></div>
+            <h3>Template &amp; Region</h3>
+            <div className="field">
+              <label htmlFor="tpl">Template</label>
+              <select id="tpl" value={cfg.template} onChange={(e) => changeTemplate(e.target.value)}>
+                {OCCASIONS.map((o) => {
+                  const list = templates.filter((t) => t.occasion === o.id);
+                  if (!list.length) return null;
+                  return (
+                    <optgroup key={o.id} label={o.label}>
+                      {list.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} ({planConfig[requiredPlanForTier(t.tier)].shortName}{!canUseTemplateTier(plan, t.tier) ? ' · Locked' : ''})
+                        </option>
+                      ))}
+                    </optgroup>
+                  );
+                })}
+              </select>
+              {!editKey && <span className="hint">Changing language or country preserves your template and entered details.</span>}
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <PersonalizeLocaleSection
+                compact
+                onLocaleChange={(next) =>
+                  setCfg((prev) => ({
+                    ...prev,
+                    country: next.country,
+                    language: next.language,
+                    locale: next.locale,
+                  }))
+                }
+              />
             </div>
           </div>
 

@@ -1,6 +1,7 @@
 export type Occasion = 'wedding' | 'birthday' | 'anniversary' | 'housewarming' | 'engagement' | 'celebration';
 export type PlanId = 'free' | 'silver' | 'gold' | 'platinum';
-export type Language = 'en' | 'hi';
+/** BCP 47 language tag (validated against lib/locale-registry.ts, defaults to 'en') */
+export type Language = string;
 
 export type EventItem = {
   name: string;
@@ -13,6 +14,10 @@ export type InviteConfig = {
   occasion: Occasion;
   template: string;
   language: Language;
+  /** Optional ISO 3166-1 alpha-2 country code (e.g. 'IN', 'US', 'AE', 'FR') */
+  country?: string;
+  /** Optional resolved BCP 47 locale tag (e.g. 'kn-IN', 'ar-AE', 'en-US') */
+  locale?: string;
   /** wedding and anniversary: [first partner, second partner]. birthday: [name] */
   names: string[];
   /** wedding only: [groom's parents, bride's parents] */

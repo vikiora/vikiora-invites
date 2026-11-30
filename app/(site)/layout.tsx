@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { BRAND } from '@/lib/brand';
 import { isPricingEnabled } from '@/lib/plans';
+import HeaderLocaleSwitcher from '@/components/HeaderLocaleSwitcher';
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   const pricingOn = isPricingEnabled();
@@ -16,6 +17,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             <Link href="/templates">Templates</Link>
             <Link href="/pricing">{pricingOn ? 'Pricing' : 'Features'}</Link>
             <Link href="/guides">Guides</Link>
+            <HeaderLocaleSwitcher />
             <Link href="/create" className="cta">Create Invite</Link>
           </nav>
         </div>

@@ -2,6 +2,7 @@ import type { InviteConfig, Occasion } from './types';
 import { getTemplate, isCoupleOccasion, isOccasion } from './templates';
 import { keyFromUrl } from './storage';
 import { TRACKS } from './music';
+import { buildLocaleCode, isValidCountryCode, normalizeCountryCode, normalizeLanguageCode } from './locale-registry';
 
 const clean = (v: unknown, max: number): string =>
   typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
@@ -48,9 +49,15 @@ export function sanitizeConfig(raw: any): { config?: InviteConfig; error?: strin
   const music = typeof raw.music === 'string' && TRACKS.some((t) => t.id === raw.music) ? raw.music : null;
   const age = Number(raw.age);
 
+  const language = normalizeLanguageCode(raw.language);
+  const country = isValidCountryCode(raw.country) ? normalizeCountryCode(raw.country) : undefined;
+  const locale = country ? buildLocaleCode(language, country) : undefined;
+
   const config: InviteConfig = {
     occasion, template: tpl.id,
-    language: raw.language === 'hi' ? 'hi' : 'en',
+    language,
+    ...(country ? { country } : {}),
+    ...(locale ? { locale } : {}),
     names: names.slice(0, 2),
     parents: occasion === 'wedding' ? [clean(raw.parents?.[0], 120), clean(raw.parents?.[1], 120)] : undefined,
     age: occasion === 'birthday' && age >= 1 && age <= 120 ? Math.floor(age) : undefined,

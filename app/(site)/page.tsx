@@ -4,6 +4,7 @@ import { getTemplates } from '@/lib/templates';
 import { BRAND } from '@/lib/brand';
 import HomeCategoryExplorer from '@/components/HomeCategoryExplorer';
 import EventPassPricing from '@/components/EventPassPricing';
+import PersonalizeLocaleSection from '@/components/PersonalizeLocaleSection';
 
 export const metadata: Metadata = {
   title: `${BRAND} — Make Every Moment Inviting.`,
@@ -133,6 +134,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Personalize Your Invitation — Global Country & Language Selector */}
+      <PersonalizeLocaleSection />
 
       {/* Category-first Occasion Explorer */}
       <section className="section">

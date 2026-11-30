@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vikiora-invites",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".open-next/assets"
+  },
+  "routes": [
+    {
+      "pattern": "invites.vikiora.com",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vikiora-invites-db",
+      "database_id": "fc1e4b43-ffa5-476c-9a93-b775b0ca0f3d"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://invites.vikiora.com",
+    "PRICING_ENABLED": "true",
+    "PAYMENT_MODE": "mock"
+  }
+}

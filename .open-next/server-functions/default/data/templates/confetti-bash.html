@@ -1,0 +1,177 @@
+<!--
+id: confetti-bash
+name: Confetti Party Bash
+occasion: birthday
+tier: free
+description: Playful pop-art party poster with bouncing age badge, bright schedule stickers and celebratory curtain.
+colors: #5b3fd0, #ff5a8a, #ffb400
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>{{name1|Kabir}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Fredoka:wght@500;600&family=Poppins:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap" />
+<style>
+  :root{--purple:#5b3fd0;--pink:#ff5a8a;--gold:#ffb400;--mint:#26b58f;--bg:#fff6e8;--ink:#241c4a;--muted:#68608c}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at 10% 10%,#ffe3ef,transparent 50%),radial-gradient(circle at 90% 20%,#fff0bf,transparent 48%),var(--bg);color:var(--ink);font-family:"Poppins","Noto Sans Devanagari",sans-serif;font-size:15px;line-height:1.55;overflow-x:hidden}
+  body[data-lang="hi"] .caps{letter-spacing:0!important;text-transform:none!important}
+
+  /* Gate: Party Popper Burst */
+  .gate{position:fixed;inset:0;z-index:50;border:0;width:100%;padding:24px;cursor:pointer;background:linear-gradient(155deg,var(--purple),var(--pink));color:#fff;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:transform .65s ease,opacity .6s ease}
+  .gate.is-open{transform:scale(1.08);opacity:0;pointer-events:none}
+  .gate.gone{display:none}
+  body[data-preview="true"] .gate,body[data-skip-gate="true"] .gate{display:none!important}
+  .age-pop{width:116px;height:116px;border-radius:50%;background:#fff;color:var(--purple);display:grid;place-items:center;font-family:"Fredoka","Baloo 2",sans-serif;font-size:62px;font-weight:600;box-shadow:0 16px 34px rgba(0,0,0,.26);animation:bounce 1.8s ease-in-out infinite}
+  @keyframes bounce{50%{transform:translateY(-8px) scale(1.05)}}
+  .gate-nm{font-family:"Fredoka","Baloo 2","Noto Sans Devanagari",sans-serif;font-size:clamp(34px,11vw,54px);line-height:1.08;text-align:center;overflow-wrap:anywhere}
+  .pop-btn{background:var(--gold);color:var(--ink);padding:12px 26px;border-radius:999px;font-weight:600;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 8px 18px rgba(0,0,0,.2)}
+
+  /* Poster Layout */
+  .wrap{max-width:460px;margin:0 auto;padding:18px 14px 56px}
+  .poster{background:#fff;border-radius:28px;padding:30px 20px;text-align:center;border:3px solid var(--purple);box-shadow:0 10px 0 var(--gold),0 20px 40px rgba(91,63,208,.16)}
+  .caps{font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:var(--pink)}
+  .dear{display:inline-block;margin:10px 0 4px;padding:5px 14px;border-radius:999px;background:#f3efff;color:var(--purple);font-weight:600;font-size:14px}
+  .poster h1{margin:8px 0 6px;font-family:"Fredoka","Baloo 2","Noto Sans Devanagari",sans-serif;font-size:clamp(40px,13vw,60px);line-height:1.05;color:var(--purple);overflow-wrap:anywhere}
+  .age-chip{display:inline-grid;place-items:center;width:78px;height:78px;border-radius:50%;background:linear-gradient(135deg,var(--pink),var(--gold));color:#fff;font-family:"Fredoka","Baloo 2",sans-serif;font-size:40px;font-weight:600;margin:8px 0 10px;box-shadow:0 8px 18px rgba(255,90,138,.3)}
+  .tagline{margin:8px auto 0;max-width:28ch;font-size:16px;color:var(--muted)}
+  .party-pill{margin-top:18px;padding:12px 16px;border-radius:16px;background:var(--bg);border:2px dashed var(--pink);font-weight:600;color:var(--ink)}
+
+  .sec{margin-top:34px;text-align:center}
+  .sec h2{margin:4px 0 14px;font-family:"Fredoka","Baloo 2","Noto Sans Devanagari",sans-serif;font-size:30px;color:var(--purple)}
+  .cd{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:320px;margin:0 auto 16px}
+  .cd div{background:#fff;border:2px solid var(--purple);border-radius:14px;padding:10px 4px}
+  .cd b{display:block;font-family:"Fredoka",sans-serif;font-size:26px;color:var(--pink);line-height:1}
+  .cd small{font-size:9.5px;text-transform:uppercase;color:var(--muted)}
+
+  .ev-card{background:linear-gradient(135deg,var(--purple),#7a54f2);color:#fff;border-radius:22px;padding:22px 18px;text-align:left;margin-bottom:12px;box-shadow:0 12px 24px rgba(91,63,208,.22)}
+  .ev-card h3{margin:0;font-family:"Fredoka","Baloo 2","Noto Sans Devanagari",sans-serif;font-size:26px;color:#fff;overflow-wrap:anywhere}
+  .ev-card .when{color:#ffe07d;font-weight:600;font-size:13.5px;margin-top:4px}
+  .ev-card .where{font-size:14px;opacity:.92;margin-top:4px}
+  .ev-card .dress{margin-top:10px;display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.18);font-size:12.5px}
+
+  .photos{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .photos img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:18px;border:3px solid #fff;box-shadow:0 8px 18px rgba(0,0,0,.1);display:block}
+  .vid-box{border-radius:20px;overflow:hidden;border:3px solid var(--purple);background:#000}
+  .vid-box video{display:block;width:100%;max-height:66vh}
+
+  .venue-box{background:#fff;border-radius:24px;padding:24px 18px;border:2px solid var(--mint)}
+  .venue-box h3{margin:6px 0;font-family:"Fredoka","Baloo 2","Noto Sans Devanagari",sans-serif;font-size:26px;color:var(--ink);overflow-wrap:anywhere}
+  .map-btn{display:inline-block;margin-top:12px;padding:11px 22px;border-radius:999px;background:var(--mint);color:#fff;text-decoration:none;font-weight:600;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase}
+
+  footer{margin-top:34px;text-align:center}
+  .closing{font-family:"Fredoka","Baloo 2","Noto Sans Devanagari",sans-serif;font-size:20px;color:var(--purple)}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+  <button type="button" class="gate" id="gate" aria-label="{{t.tapToOpen}}">
+    <div class="caps" style="color:#fff4c2">{{t.youAreInvited}}</div>
+    <div class="gate-nm">{{name1|Kabir}}</div>
+    {{#if age}}<div class="age-pop">{{age}}</div>{{/if}}
+    <div class="pop-btn caps">{{t.tapToOpen}} 🎉</div>
+  </button>
+
+  <main class="wrap">
+    <section class="poster">
+      <div class="caps">{{t.youAreInvited}}</div>
+      {{#if guestName}}<div class="dear">{{guestName|Honored Guest}}</div>{{/if}}
+      <h1>{{name1|Kabir}}</h1>
+      {{#if age}}<div class="age-chip">{{age}}</div>{{/if}}
+      <p class="tagline">{{hostLine|Join us for cake, games, and lots of fun!}}</p>
+      <div class="party-pill">{{date|Sunday, 17 January 2027}} · {{time|4:00 PM}}</div>
+    </section>
+
+    <section class="sec">
+      <h2>{{t.countdownTitle}}</h2>
+      <div class="cd" data-datetime="{{dateTimeIso}}">
+        <div><b data-cd="d">--</b><small class="caps">{{t.days}}</small></div>
+        <div><b data-cd="h">--</b><small class="caps">{{t.hrs}}</small></div>
+        <div><b data-cd="m">--</b><small class="caps">{{t.min}}</small></div>
+        <div><b data-cd="s">--</b><small class="caps">{{t.sec}}</small></div>
+      </div>
+      <div data-slot="calendar"></div>
+    </section>
+
+    {{#if events}}
+    <section class="sec">
+      <h2>{{t.celebrations}}</h2>
+      {{#each events}}
+      <article class="ev-card" data-event-card="true">
+        <h3>{{name}}</h3>
+        {{#if when}}<div class="when">{{when}}</div>{{/if}}
+        {{#if where}}<div class="where">{{where}}</div>{{/if}}
+        {{#if dressCode}}<div class="dress">{{t.dressCode}}: {{dressCode}}</div>{{/if}}
+      </article>
+      {{/each}}
+    </section>
+    {{/if}}
+
+    {{#if photos}}
+    <section class="sec">
+      <h2>{{t.moments}}</h2>
+      <div class="photos">
+        {{#each photos}}
+        <img src="{{small}}" srcset="{{small}} 800w, {{full}} 1600w" sizes="46vw" alt="" loading="lazy" />
+        {{/each}}
+      </div>
+    </section>
+    {{/if}}
+
+    {{#if video}}
+    <section class="sec">
+      <h2>{{t.video}}</h2>
+      <div class="vid-box"><video src="{{video}}" controls playsinline preload="metadata"></video></div>
+    </section>
+    {{/if}}
+
+    <section class="sec">
+      <div class="venue-box">
+        <div class="caps" style="color:var(--mint)">{{t.location}}</div>
+        <h3>{{venue|Little Stars Play Hall}}</h3>
+        <p style="margin:0;color:var(--muted);font-size:14px">{{address|Indiranagar, Bengaluru}}</p>
+        {{#if mapLink}}<a class="map-btn caps" href="{{mapLink}}" target="_blank" rel="noopener noreferrer">{{t.getDirections}}</a>{{/if}}
+      </div>
+    </section>
+
+    <section class="sec"><div data-slot="rsvp"></div></section>
+
+    <footer>
+      <div class="closing">{{closingLine|With love, Mom and Dad}}</div>
+      {{#if hashtag}}<div style="font-size:12px;color:var(--muted);margin-top:6px">{{hashtag}}</div>{{/if}}
+      <div data-slot="ad"></div>
+    </footer>
+  </main>
+
+  <script>
+    (function(){
+      var g=document.getElementById('gate');
+      var rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(g&&!document.body.dataset.preview&&!document.body.dataset.skipGate){
+        document.body.style.overflow='hidden';
+        g.addEventListener('click',function(){
+          document.body.style.overflow='';
+          if(rm){g.classList.add('gone');return;}
+          g.classList.add('is-open');
+          setTimeout(function(){g.classList.add('gone');},700);
+        });
+      }
+      var cd=document.querySelector('[data-datetime]');
+      if(cd&&cd.dataset.datetime){
+        var target=new Date(cd.dataset.datetime).getTime();
+        var tick=function(){
+          var s=Math.max(0,Math.floor((target-Date.now())/1000));
+          var d=Math.floor(s/86400);s%=86400;var h=Math.floor(s/3600);s%=3600;var m=Math.floor(s/60);s%=60;
+          var set=function(k,v){var el=cd.querySelector('[data-cd="'+k+'"]');if(el)el.textContent=String(v).padStart(2,'0');};
+          set('d',d);set('h',h);set('m',m);set('s',s);
+        };
+        tick();setInterval(tick,1000);
+      }
+    })();
+  </script>
+</body>
+</html>

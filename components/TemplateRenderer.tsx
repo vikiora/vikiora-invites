@@ -6,6 +6,7 @@ import { PLANS } from '@/lib/plans';
 import { compileTemplate } from '@/lib/template-compiler';
 import { formatExpiryDate } from '@/lib/expiry';
 import { t as tr, type Dict } from '@/lib/i18n';
+import { buildTemplateLocaleContract } from '@/lib/locale-registry';
 import { BRAND } from '@/lib/brand';
 
 export type Mode = 'live' | 'demo' | 'preview';
@@ -77,7 +78,11 @@ export default function TemplateRenderer({
   const [slots, setSlots] = useState<SlotNodes>({ calendar: null, rsvp: null, ad: null });
 
   const plan = PLANS[planId] ?? PLANS.free;
-  const lang = config.language === 'hi' ? 'hi' : 'en';
+  const localeContract = useMemo(
+    () => buildTemplateLocaleContract(config.country || 'IN', config.language),
+    [config.country, config.language],
+  );
+  const lang = localeContract.language;
   const T = useCallback((k: keyof Dict, v?: Record<string, string | number>) => tr(lang, k, v), [lang]);
   const live = mode === 'live';
   const personal = guest && plan.personalLinks ? guest : null;

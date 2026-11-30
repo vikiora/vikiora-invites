@@ -85,6 +85,51 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS payments_order ON payments(gateway_order_id)`,
 ];
 
+type D1PreparedStatement = {
+  bind(...values: unknown[]): D1PreparedStatement;
+  all<T = Row>(): Promise<{ results?: T[] }>;
+};
+type D1Database = {
+  prepare(query: string): D1PreparedStatement;
+};
+
+async function getD1(): Promise<D1Database | null> {
+  try {
+    const mod = await import('@opennextjs/cloudflare');
+    const ctx = mod.getCloudflareContext();
+    const env = ctx?.env as { DB?: D1Database } | undefined;
+    return env?.DB ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function toD1Sql(sql: string): string {
+  return sql
+    .replace(/\$(\d+)/g, '?$1')
+    .replace(/\bnow\(\)/gi, "datetime('now')")
+    .replace(/::jsonb\b/gi, '');
+}
+
+function toD1Param(v: unknown): unknown {
+  if (v === undefined || v === null) return null;
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'object') return JSON.stringify(v);
+  return v;
+}
+
+function hydrateRow(row: Row): Row {
+  if (row && typeof row.config === 'string') {
+    try {
+      return { ...row, config: JSON.parse(row.config) };
+    } catch {
+      return row;
+    }
+  }
+  return row;
+}
+
 const g = globalThis as unknown as { __db?: Promise<Client> };
 
 async function init(): Promise<Client> {
@@ -122,6 +167,13 @@ export function db(): Promise<Client> {
 }
 
 export async function q<T = Row>(sql: string, params: any[] = []): Promise<T[]> {
+  const d1 = await getD1();
+  if (d1) {
+    const stmt = d1.prepare(toD1Sql(sql));
+    const bound = params.length ? stmt.bind(...params.map(toD1Param)) : stmt;
+    const res = await bound.all<Row>();
+    return (res.results ?? []).map(hydrateRow) as T[];
+  }
   const c = await db();
   return (await c.query(sql, params)).rows as T[];
 }

@@ -3,18 +3,26 @@ import Script from 'next/script';
 import './globals.css';
 import { BRAND } from '@/lib/brand';
 import { siteUrl } from '@/lib/util';
+import { LocaleProvider } from '@/components/LocaleProvider';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: `${BRAND}: digital invitations for WhatsApp`, template: `%s | ${BRAND}` },
-  description: 'Create a beautiful wedding, birthday or anniversary invitation in minutes and send it to every guest on WhatsApp.',
+  title: { default: `${BRAND}: Global Digital Invitations for WhatsApp`, template: `%s | ${BRAND}` },
+  description: 'Create and personalize stunning digital invitations in any language for weddings, birthdays, and milestones—and share them instantly worldwide.',
+  alternates: {
+    canonical: '/',
+    languages: {
+      'x-default': '/',
+      en: '/',
+    },
+  },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#7d1f3d' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
   return (
-    <html lang="en">
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
@@ -24,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        {children}
+        <LocaleProvider>{children}</LocaleProvider>
         {adClient && (
           <Script async strategy="afterInteractive" src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adClient}`} crossOrigin="anonymous" />
         )}

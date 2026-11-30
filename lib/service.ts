@@ -155,15 +155,17 @@ export async function purgeExpiredInvitation(row: InvitationRow): Promise<void> 
  * and executes S3 folder deletion + full PII/guest purge.
  */
 export async function runInvitationExpiryCleanup(limit = 200): Promise<{ expired: number; ids: string[] }> {
+  const now = new Date();
+  const cutoff90 = new Date(Date.now() - 90 * 86_400_000);
   const due = await q<InvitationRow>(
     `SELECT * FROM invitations
       WHERE status <> 'EXPIRED'
         AND (
-          (expires_at IS NOT NULL AND expires_at < now())
-          OR (expires_at IS NULL AND event_at < now() - interval '90 days')
+          (expires_at IS NOT NULL AND expires_at < $1)
+          OR (expires_at IS NULL AND event_at < $2)
         )
-      LIMIT $1`,
-    [limit],
+      LIMIT $3`,
+    [now, cutoff90, limit],
   );
   for (const row of due) {
     await purgeExpiredInvitation(row);
