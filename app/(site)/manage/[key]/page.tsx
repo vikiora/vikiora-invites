@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
 import { getInvitationByKey, q } from '@/lib/db';
+import { buildEventTitle } from '@/lib/expiry';
 import { stats } from '@/lib/service';
 import { paymentMode } from '@/lib/payments';
 import { effectivePlanId, isPricingEnabled } from '@/lib/plans';
@@ -19,7 +20,7 @@ export default async function Manage({ params, searchParams }: { params: Promise
   if (!inv) notFound();
 
   const guests = await q<any>(
-    `SELECT g.id, g.name, g.relationship, g.phone, g.custom_note, g.code,
+    `SELECT g.id, g.name, g.relationship, g.phone, g.custom_note, g.sent_at, g.sent_via, g.code,
             (SELECT count(*) FROM events e WHERE e.guest_id=g.id AND e.type='opened') AS opens,
             (SELECT max(e.created_at) FROM events e WHERE e.guest_id=g.id AND e.type='opened') AS last_open,
             r.reply, r.people, r.note
@@ -34,6 +35,8 @@ export default async function Manage({ params, searchParams }: { params: Promise
 
   const lines: GuestLine[] = guests.map((g: any) => ({
     id: g.id, name: g.name, relationship: g.relationship, phone: g.phone, customNote: g.custom_note ?? null, code: g.code,
+    sentAt: g.sent_at ? new Date(g.sent_at).toISOString() : null,
+    sentVia: g.sent_via ?? null,
     opens: Number(g.opens), lastOpen: g.last_open ? new Date(g.last_open).toISOString() : null,
     reply: g.reply ?? null, people: g.people ?? null, note: g.note ?? null,
   }));
@@ -41,6 +44,8 @@ export default async function Manage({ params, searchParams }: { params: Promise
 
   const pricingEnabled = isPricingEnabled();
   const planId = effectivePlanId(inv.plan);
+  const eventTitle = inv.event_title || buildEventTitle(inv.config);
+  const apiBlastsUsed = Number((inv as unknown as { api_blasts_used?: number }).api_blasts_used ?? 0);
 
   return (
     <Dashboard
@@ -51,7 +56,9 @@ export default async function Manage({ params, searchParams }: { params: Promise
       pricingEnabled={pricingEnabled}
       occasion={inv.occasion}
       title={inv.config.names.join(' & ')}
+      eventTitle={eventTitle}
       eventName={inv.config.events[0]?.name ?? 'the celebration'}
+      apiBlastsUsed={apiBlastsUsed}
       inviteUrl={inviteUrl}
       qr={qr}
       guests={lines}

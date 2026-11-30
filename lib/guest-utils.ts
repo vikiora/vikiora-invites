@@ -146,3 +146,68 @@ export function buildPersonalizedInviteUrl(
   if (guestId) params.set('gid', guestId);
   return `${base}/invite/${slug}?${params.toString()}`;
 }
+
+export const DEFAULT_WHATSAPP_TEMPLATE = `Namaste {guest_name}! 🙏
+
+You are warmly invited to {event_title}.
+{custom_note}
+Please open your personalized digital invitation & RSVP here:
+{invite_link}`;
+
+export const WHATSAPP_VARIABLES = [
+  '{guest_name}',
+  '{event_title}',
+  '{custom_note}',
+  '{invite_link}',
+] as const;
+
+/** Substitutes {guest_name}, {event_title}, {custom_note}, {invite_link} cleanly. */
+export function renderWhatsAppMessage(
+  template: string,
+  vars: {
+    guestName: string;
+    eventTitle: string;
+    customNote?: string | null;
+    inviteLink: string;
+  },
+): string {
+  const note = (vars.customNote || '').trim();
+  const rendered = template
+    .replaceAll('{guest_name}', vars.guestName)
+    .replaceAll('{event_title}', vars.eventTitle)
+    .replaceAll('{invite_link}', vars.inviteLink)
+    .replaceAll('{custom_note}', note);
+
+  // Clean up blank lines left behind when {custom_note} is empty
+  return rendered
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Builds a zero-cost 1-click personal WhatsApp sender link (https://wa.me/<digits>?text=...). */
+export function buildWaMeUrl(phone: string | null | undefined, message: string): string {
+  const digits = (phone || '').replace(/\D+/g, '');
+  const target = digits ? `https://wa.me/${digits}` : 'https://wa.me/';
+  return `${target}?text=${encodeURIComponent(message)}`;
+}
+
+export type GuestDeliveryStatus =
+  | 'rsvp_yes'
+  | 'rsvp_no'
+  | 'rsvp_maybe'
+  | 'opened'
+  | 'sent'
+  | 'not_sent';
+
+export function deriveGuestStatus(g: {
+  reply?: string | null;
+  opens?: number;
+  sentAt?: string | null;
+}): GuestDeliveryStatus {
+  if (g.reply === 'yes') return 'rsvp_yes';
+  if (g.reply === 'no') return 'rsvp_no';
+  if (g.reply === 'maybe') return 'rsvp_maybe';
+  if ((g.opens ?? 0) > 0) return 'opened';
+  if (g.sentAt) return 'sent';
+  return 'not_sent';
+}

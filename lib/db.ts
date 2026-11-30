@@ -23,6 +23,7 @@ const SCHEMA = [
     expired_at TIMESTAMPTZ,
     status TEXT NOT NULL DEFAULT 'ACTIVE',
     event_title TEXT,
+    api_blasts_used INT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     paid_at TIMESTAMPTZ,
@@ -34,6 +35,7 @@ const SCHEMA = [
   `ALTER TABLE invitations ADD COLUMN IF NOT EXISTS expired_at TIMESTAMPTZ`,
   `ALTER TABLE invitations ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE'`,
   `ALTER TABLE invitations ADD COLUMN IF NOT EXISTS event_title TEXT`,
+  `ALTER TABLE invitations ADD COLUMN IF NOT EXISTS api_blasts_used INT NOT NULL DEFAULT 0`,
   `CREATE TABLE IF NOT EXISTS guests (
     id TEXT PRIMARY KEY,
     invitation_id TEXT NOT NULL REFERENCES invitations(id) ON DELETE CASCADE,
@@ -41,10 +43,14 @@ const SCHEMA = [
     relationship TEXT,
     phone TEXT,
     custom_note TEXT,
+    sent_at TIMESTAMPTZ,
+    sent_via TEXT,
     code TEXT UNIQUE NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   `ALTER TABLE guests ADD COLUMN IF NOT EXISTS custom_note TEXT`,
+  `ALTER TABLE guests ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ`,
+  `ALTER TABLE guests ADD COLUMN IF NOT EXISTS sent_via TEXT`,
   `CREATE INDEX IF NOT EXISTS guests_inv ON guests(invitation_id)`,
   `CREATE TABLE IF NOT EXISTS rsvps (
     id TEXT PRIMARY KEY,

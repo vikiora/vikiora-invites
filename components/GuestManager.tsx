@@ -1,13 +1,19 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   DEFAULT_GROUPS,
+  DEFAULT_WHATSAPP_TEMPLATE,
   SAMPLE_GUESTS_CSV,
+  WHATSAPP_VARIABLES,
   buildPersonalizedInviteUrl,
+  buildWaMeUrl,
+  deriveGuestStatus,
   normalizeWhatsAppNumber,
   parseDelimitedGuests,
   parseGuestRows,
+  renderWhatsAppMessage,
+  type GuestDeliveryStatus,
   type ParsedGuestInput,
 } from '@/lib/guest-utils';
 import { PLAN_ORDER, planConfig } from '@/lib/plans';
@@ -21,6 +27,8 @@ export type ManagedGuest = {
   relationship: string | null;
   phone: string | null;
   customNote: string | null;
+  sentAt: string | null;
+  sentVia: string | null;
   code: string;
   opens: number;
   lastOpen: string | null;
@@ -32,12 +40,15 @@ export type ManagedGuest = {
 type Props = {
   manageKey: string;
   slug: string;
+  eventTitle: string;
   siteOrigin: string;
   initialPlan: PlanId;
+  apiBlastsUsed: number;
   guests: ManagedGuest[];
 };
 
 type InputTab = 'file' | 'paste' | 'manual';
+type StatusFilter = 'all' | GuestDeliveryStatus;
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -48,13 +59,64 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-const replyPill = (r: string | null) =>
-  r === 'yes' ? <span className="pill ok">Coming</span>
-  : r === 'no' ? <span className="pill no">Not coming</span>
-  : r === 'maybe' ? <span className="pill warn">Maybe</span>
-  : <span className="pill">Pending</span>;
+function StatusBadge({ guest }: { guest: ManagedGuest }) {
+  const st = deriveGuestStatus(guest);
+  if (st === 'rsvp_yes') {
+    const headcount = guest.people ?? 1;
+    return (
+      <div>
+        <span className="pill ok">RSVP: Attending ({headcount})</span>
+        {guest.note && <div className="muted small" style={{ marginTop: 4 }}>&ldquo;{guest.note}&rdquo;</div>}
+      </div>
+    );
+  }
+  if (st === 'rsvp_no') {
+    return (
+      <div>
+        <span className="pill no">RSVP: Declined</span>
+        {guest.note && <div className="muted small" style={{ marginTop: 4 }}>&ldquo;{guest.note}&rdquo;</div>}
+      </div>
+    );
+  }
+  if (st === 'rsvp_maybe') {
+    const headcount = guest.people ?? 1;
+    return (
+      <div>
+        <span className="pill warn">RSVP: Maybe ({headcount})</span>
+        {guest.note && <div className="muted small" style={{ marginTop: 4 }}>&ldquo;{guest.note}&rdquo;</div>}
+      </div>
+    );
+  }
+  if (st === 'opened') {
+    return (
+      <div>
+        <span className="pill info">Opened</span>
+        <div className="muted small" style={{ marginTop: 4 }}>Opened {guest.opens}×</div>
+      </div>
+    );
+  }
+  if (st === 'sent') {
+    return (
+      <div>
+        <span className="pill sent">Sent</span>
+        <div className="muted small" style={{ marginTop: 4 }}>
+          {guest.sentVia === 'vikiora_api' ? 'via Vikiora API' : 'via WhatsApp'}
+        </div>
+      </div>
+    );
+  }
+  return <span className="pill">Not Sent</span>;
+}
 
-export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan, guests }: Props) {
+export default function GuestManager({
+  manageKey,
+  slug,
+  eventTitle,
+  siteOrigin,
+  initialPlan,
+  apiBlastsUsed,
+  guests,
+}: Props) {
   const router = useRouter();
   const [activePlan, setActivePlan] = useState<PlanId>(initialPlan);
   const caps = usePlanCaps(activePlan);
@@ -72,9 +134,17 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
   const [mGroup, setMGroup] = useState('');
   const [mNote, setMNote] = useState('');
 
-  // Table search, group filter, inline edit, copy toast
+  // Master WhatsApp Message & Delivery state
+  const [waTemplate, setWaTemplate] = useState(DEFAULT_WHATSAPP_TEMPLATE);
+  const waBoxRef = useRef<HTMLTextAreaElement>(null);
+  const [optimisticSent, setOptimisticSent] = useState<Record<string, { sentAt: string; sentVia: string }>>({});
+  const [apiUsed, setApiUsed] = useState(apiBlastsUsed);
+  const [sendingApi, setSendingApi] = useState(false);
+
+  // Table search, group filter, status filter, inline edit, copy toast
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState({ guestName: '', whatsappNumber: '', sideGroup: '', customNote: '' });
   const [copiedId, setCopiedId] = useState('');
@@ -85,6 +155,52 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
     open: false,
     required: 'silver',
   });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`wa-master-${slug}`);
+      if (saved) setWaTemplate(saved);
+    } catch {
+      /* storage blocked */
+    }
+  }, [slug]);
+
+  function updateWaTemplate(next: string) {
+    setWaTemplate(next);
+    try {
+      localStorage.setItem(`wa-master-${slug}`, next);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function insertVariable(token: string) {
+    const el = waBoxRef.current;
+    if (!el) {
+      updateWaTemplate(`${waTemplate}${waTemplate.endsWith(' ') || waTemplate.endsWith('\n') ? '' : ' '}${token}`);
+      return;
+    }
+    const start = el.selectionStart ?? waTemplate.length;
+    const end = el.selectionEnd ?? waTemplate.length;
+    const next = waTemplate.slice(0, start) + token + waTemplate.slice(end);
+    updateWaTemplate(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + token.length;
+      el.setSelectionRange(pos, pos);
+    });
+  }
+
+  // Merge server guest rows with optimistic local sent markers
+  const mergedGuests = useMemo(
+    () =>
+      guests.map((g) => {
+        const opt = optimisticSent[g.id];
+        if (!opt || g.sentAt) return g;
+        return { ...g, sentAt: opt.sentAt, sentVia: opt.sentVia };
+      }),
+    [guests, optimisticSent],
+  );
 
   const existingPhones = useMemo(() => {
     const s = new Set<string>();
@@ -292,14 +408,42 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
 
   const allGroups = useMemo(() => {
     const s = new Set<string>();
-    for (const g of guests) if (g.relationship) s.add(g.relationship);
+    for (const g of mergedGuests) if (g.relationship) s.add(g.relationship);
     return Array.from(s).sort();
-  }, [guests]);
+  }, [mergedGuests]);
+
+  const statusCounts = useMemo(() => {
+    let notSent = 0;
+    let sent = 0;
+    let opened = 0;
+    let attending = 0;
+    let attendingHeadcount = 0;
+    let declined = 0;
+    let maybe = 0;
+    for (const g of mergedGuests) {
+      const st = deriveGuestStatus(g);
+      if (st === 'not_sent') notSent++;
+      else if (st === 'sent') sent++;
+      else if (st === 'opened') opened++;
+      else if (st === 'rsvp_yes') {
+        attending++;
+        attendingHeadcount += g.people ?? 1;
+      } else if (st === 'rsvp_no') declined++;
+      else if (st === 'rsvp_maybe') maybe++;
+    }
+    return { notSent, sent, opened, attending, attendingHeadcount, declined, maybe };
+  }, [mergedGuests]);
+
+  const unsentValidGuests = useMemo(
+    () => mergedGuests.filter((g) => !g.sentAt && normalizeWhatsAppNumber(g.phone).valid),
+    [mergedGuests],
+  );
 
   const filteredGuests = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return guests.filter((g) => {
+    return mergedGuests.filter((g) => {
       if (groupFilter !== 'all' && (g.relationship || '') !== groupFilter) return false;
+      if (statusFilter !== 'all' && deriveGuestStatus(g) !== statusFilter) return false;
       if (!q) return true;
       return (
         g.name.toLowerCase().includes(q) ||
@@ -308,9 +452,91 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
         (g.customNote || '').toLowerCase().includes(q)
       );
     });
-  }, [guests, search, groupFilter]);
+  }, [mergedGuests, search, groupFilter, statusFilter]);
 
   const resolvedOrigin = typeof window !== 'undefined' ? window.location.origin : siteOrigin;
+  const apiQuotaTotal = caps.autoApiQuota;
+  const apiQuotaRemaining = Math.max(0, apiQuotaTotal - apiUsed);
+
+  const sampleGuest = mergedGuests[0] ?? {
+    id: 'sample123',
+    name: 'Mr. Rajesh Sharma & Family',
+    customNote: 'Room 204 booked at Taj Palace',
+  };
+  const liveMessagePreview = renderWhatsAppMessage(waTemplate, {
+    guestName: sampleGuest.name,
+    eventTitle,
+    customNote: sampleGuest.customNote,
+    inviteLink: buildPersonalizedInviteUrl(resolvedOrigin, slug, sampleGuest.name, sampleGuest.id),
+  });
+
+  function handlePersonalWaSend(g: ManagedGuest) {
+    const nowIso = new Date().toISOString();
+    setOptimisticSent((prev) => ({ ...prev, [g.id]: { sentAt: nowIso, sentVia: 'wa_me' } }));
+    fetch('/api/guests/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key: manageKey, mode: 'wa_me', guestIds: [g.id] }),
+    })
+      .then(() => router.refresh())
+      .catch(() => {});
+  }
+
+  async function handleAutoSendAll() {
+    setErr('');
+    setOk('');
+    if (apiQuotaTotal <= 0) {
+      const msg = `Auto-Send All via Vikiora WhatsApp Business API is included with Gold Pass (100 blasts) and Platinum Pass (500 blasts). Your ${caps.planName} includes unlimited 1-Click Personal WhatsApp (wa.me) sending.`;
+      openUpgrade('gold', msg);
+      return;
+    }
+    if (unsentValidGuests.length === 0) {
+      setOk('All guests with valid WhatsApp numbers have already been sent invitations.');
+      return;
+    }
+    if (unsentValidGuests.length > apiQuotaRemaining) {
+      const msg = `You have ${apiQuotaRemaining} Vikiora API blasts left, but ${unsentValidGuests.length} unsent guests are queued. Upgrade to Platinum Pass or add the ₹249 Extra WhatsApp API Pack.`;
+      setErr(msg);
+      openUpgrade('platinum', msg);
+      return;
+    }
+
+    setSendingApi(true);
+    try {
+      const res = await fetch('/api/guests/send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          key: manageKey,
+          mode: 'vikiora_api',
+          guestIds: unsentValidGuests.map((g) => g.id),
+          messageTemplate: waTemplate,
+          origin: resolvedOrigin,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 402) openUpgrade(activePlan === 'gold' ? 'platinum' : 'gold', d.error);
+        throw new Error(d.error || 'Auto-send failed.');
+      }
+      const nowIso = new Date().toISOString();
+      setOptimisticSent((prev) => {
+        const next = { ...prev };
+        for (const g of unsentValidGuests) next[g.id] = { sentAt: nowIso, sentVia: 'vikiora_api' };
+        return next;
+      });
+      if (typeof d.apiBlastsUsed === 'number') setApiUsed(d.apiBlastsUsed);
+      setOk(
+        `Sent ${d.sent} invitation${d.sent === 1 ? '' : 's'} via Vikiora WhatsApp API${
+          d.dispatchMode === 'simulated' ? ' (sandbox dispatch ready for live Meta token)' : ''
+        }. ${d.apiBlastsRemaining} API blasts remaining.`,
+      );
+      router.refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Auto-send failed.');
+    }
+    setSendingApi(false);
+  }
 
   return (
     <section className="gm-wrap" aria-label="Manage and Send Invitations">
@@ -554,10 +780,118 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
         )}
       </div>
 
-      {/* Searchable, Group-Filterable, Editable Guest Table */}
+      {/* Master WhatsApp Message Composer & Auto-Send Hook */}
+      <div className="panel gm-wa-panel" id="whatsapp-delivery">
+        <div className="gm-wa-head">
+          <div>
+            <div className="eyebrow" style={{ marginBottom: 2 }}>WhatsApp Delivery</div>
+            <h3 style={{ margin: 0 }}>Master WhatsApp Message &amp; Sender</h3>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => updateWaTemplate(DEFAULT_WHATSAPP_TEMPLATE)}
+            >
+              Reset Default
+            </button>
+          </div>
+        </div>
+
+        <p className="muted small" style={{ margin: '6px 0 10px' }}>
+          Customize your master invitation message once. Click any variable pill to insert personalized guest fields:
+        </p>
+
+        <div className="gm-var-chips" role="group" aria-label="Insert message variables">
+          {WHATSAPP_VARIABLES.map((v) => (
+            <button key={v} type="button" className="gm-var-chip" onClick={() => insertVariable(v)}>
+              + <code>{v}</code>
+            </button>
+          ))}
+        </div>
+
+        <div className="gm-wa-grid">
+          <div>
+            <label className="small" htmlFor="gm-wa-template" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
+              Master Message Template
+            </label>
+            <textarea
+              id="gm-wa-template"
+              ref={waBoxRef}
+              rows={6}
+              value={waTemplate}
+              onChange={(e) => updateWaTemplate(e.target.value)}
+              placeholder="Write your personalized WhatsApp invitation message..."
+            />
+          </div>
+          <div>
+            <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>
+              Live Preview ({sampleGuest.name})
+            </div>
+            <div className="gm-wa-preview" aria-live="polite">
+              {liveMessagePreview}
+            </div>
+          </div>
+        </div>
+
+        {/* Dual Delivery Mode Bar */}
+        <div className="gm-send-bar">
+          <div className="gm-send-mode">
+            <span className="pill ok">Free · Zero API Cost</span>
+            <strong>1-Click Personal WhatsApp (<code>wa.me</code>)</strong>
+            <span className="muted small">
+              Available on all plans. Click <b>Send via WhatsApp</b> on any guest row below to send from your own WhatsApp number.
+            </span>
+          </div>
+
+          <div className="gm-send-mode gm-send-mode-api">
+            <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
+              <span className={`pill ${apiQuotaTotal > 0 ? 'info' : 'warn'}`}>
+                {apiQuotaTotal > 0
+                  ? `${apiQuotaRemaining} / ${apiQuotaTotal} API Blasts Left`
+                  : 'Gold & Platinum Feature'}
+              </span>
+              {apiQuotaTotal <= 0 && (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => openUpgrade('gold', 'Unlock 100 automated Vikiora WhatsApp Business API blasts with Gold Pass.')}
+                >
+                  Upgrade to Gold
+                </button>
+              )}
+            </div>
+            <strong>Auto-Send All via Vikiora (WhatsApp Business API)</strong>
+            <span className="muted small">
+              {apiQuotaTotal > 0
+                ? 'Automatically dispatch personalized invitations to all unsent guests in one click.'
+                : 'Upgrade to Gold Pass (100 blasts) or Platinum Pass (500 blasts) for automated bulk delivery.'}
+            </span>
+            <div style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="btn primary small"
+                disabled={sendingApi || (apiQuotaTotal > 0 && unsentValidGuests.length === 0)}
+                onClick={handleAutoSendAll}
+              >
+                {sendingApi
+                  ? 'Sending via Vikiora API…'
+                  : apiQuotaTotal > 0
+                    ? `Auto-Send All via Vikiora (${unsentValidGuests.length} unsent)`
+                    : 'Auto-Send All via Vikiora (Gold/Platinum)'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Live Delivery & RSVP Tracking Dashboard + Guest Table */}
       <div className="panel">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h3 style={{ margin: 0 }}>Guest List &amp; Personalized Links ({filteredGuests.length})</h3>
+          <div>
+            <div className="eyebrow" style={{ marginBottom: 2 }}>Live Tracking</div>
+            <h3 style={{ margin: 0 }}>Guest Delivery &amp; RSVP Dashboard ({filteredGuests.length})</h3>
+          </div>
           <input
             type="text"
             value={search}
@@ -567,14 +901,80 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
           />
         </div>
 
+        {/* Live Status KPI Strip */}
+        <div className="gm-kpi-grid" aria-label="Live delivery and RSVP summary">
+          <button
+            type="button"
+            className={`gm-kpi ${statusFilter === 'not_sent' ? 'on' : ''}`}
+            onClick={() => setStatusFilter(statusFilter === 'not_sent' ? 'all' : 'not_sent')}
+          >
+            <b>{statusCounts.notSent}</b>
+            <span>Not Sent</span>
+          </button>
+          <button
+            type="button"
+            className={`gm-kpi ${statusFilter === 'sent' ? 'on' : ''}`}
+            onClick={() => setStatusFilter(statusFilter === 'sent' ? 'all' : 'sent')}
+          >
+            <b>{statusCounts.sent}</b>
+            <span>Sent</span>
+          </button>
+          <button
+            type="button"
+            className={`gm-kpi ${statusFilter === 'opened' ? 'on' : ''}`}
+            onClick={() => setStatusFilter(statusFilter === 'opened' ? 'all' : 'opened')}
+          >
+            <b>{statusCounts.opened}</b>
+            <span>Opened</span>
+          </button>
+          <button
+            type="button"
+            className={`gm-kpi ok ${statusFilter === 'rsvp_yes' ? 'on' : ''}`}
+            onClick={() => setStatusFilter(statusFilter === 'rsvp_yes' ? 'all' : 'rsvp_yes')}
+          >
+            <b>{statusCounts.attending}</b>
+            <span>Attending ({statusCounts.attendingHeadcount} headcount)</span>
+          </button>
+          <button
+            type="button"
+            className={`gm-kpi no ${statusFilter === 'rsvp_no' ? 'on' : ''}`}
+            onClick={() => setStatusFilter(statusFilter === 'rsvp_no' ? 'all' : 'rsvp_no')}
+          >
+            <b>{statusCounts.declined}</b>
+            <span>Declined</span>
+          </button>
+        </div>
+
+        {/* Status Filter Pills */}
+        <div className="filter-bar" style={{ margin: '12px 0 8px' }}>
+          <button type="button" className={`filter-pill ${statusFilter === 'all' ? 'on' : ''}`} onClick={() => setStatusFilter('all')}>
+            All Statuses <span>{mergedGuests.length}</span>
+          </button>
+          <button type="button" className={`filter-pill ${statusFilter === 'not_sent' ? 'on' : ''}`} onClick={() => setStatusFilter('not_sent')}>
+            Not Sent <span>{statusCounts.notSent}</span>
+          </button>
+          <button type="button" className={`filter-pill ${statusFilter === 'sent' ? 'on' : ''}`} onClick={() => setStatusFilter('sent')}>
+            Sent <span>{statusCounts.sent}</span>
+          </button>
+          <button type="button" className={`filter-pill ${statusFilter === 'opened' ? 'on' : ''}`} onClick={() => setStatusFilter('opened')}>
+            Opened <span>{statusCounts.opened}</span>
+          </button>
+          <button type="button" className={`filter-pill ${statusFilter === 'rsvp_yes' ? 'on' : ''}`} onClick={() => setStatusFilter('rsvp_yes')}>
+            RSVP: Attending <span>{statusCounts.attending}</span>
+          </button>
+          <button type="button" className={`filter-pill ${statusFilter === 'rsvp_no' ? 'on' : ''}`} onClick={() => setStatusFilter('rsvp_no')}>
+            RSVP: Declined <span>{statusCounts.declined}</span>
+          </button>
+        </div>
+
         {allGroups.length > 0 && (
           <div className="filter-bar" style={{ margin: '0 0 14px' }}>
             <button type="button" className={`filter-pill ${groupFilter === 'all' ? 'on' : ''}`} onClick={() => setGroupFilter('all')}>
-              All Groups <span>{guests.length}</span>
+              All Groups <span>{mergedGuests.length}</span>
             </button>
             {allGroups.map((grp) => (
               <button key={grp} type="button" className={`filter-pill ${groupFilter === grp ? 'on' : ''}`} onClick={() => setGroupFilter(grp)}>
-                {grp} <span>{guests.filter((g) => g.relationship === grp).length}</span>
+                {grp} <span>{mergedGuests.filter((g) => g.relationship === grp).length}</span>
               </button>
             ))}
           </div>
@@ -582,9 +982,9 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
 
         {filteredGuests.length === 0 ? (
           <p className="muted" style={{ margin: '8px 0 0' }}>
-            {guests.length === 0
+            {mergedGuests.length === 0
               ? 'No guests added yet. Upload a CSV/Excel file, paste from Sheets, or add a guest manually above.'
-              : 'No guests match your search or group filter.'}
+              : 'No guests match your search, status, or group filter.'}
           </p>
         ) : (
           <div className="table-wrap">
@@ -596,7 +996,7 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
                   <th>Side / Group</th>
                   <th>Custom Note</th>
                   <th>Personalized Link &amp; Actions</th>
-                  <th>Status</th>
+                  <th>Send &amp; Live Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -604,6 +1004,13 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
                   const isEditing = editingId === g.id;
                   const phoneCheck = normalizeWhatsAppNumber(g.phone);
                   const link = buildPersonalizedInviteUrl(resolvedOrigin, slug, g.name, g.id);
+                  const compiledMsg = renderWhatsAppMessage(waTemplate, {
+                    guestName: g.name,
+                    eventTitle,
+                    customNote: g.customNote,
+                    inviteLink: link,
+                  });
+                  const waHref = buildWaMeUrl(phoneCheck.normalized || g.phone, compiledMsg);
 
                   if (isEditing) {
                     return (
@@ -657,8 +1064,18 @@ export default function GuestManager({ manageKey, slug, siteOrigin, initialPlan,
                         </div>
                       </td>
                       <td data-slot="guest-send-actions">
-                        {replyPill(g.reply)}
-                        {g.opens > 0 && <div className="muted small" style={{ marginTop: 4 }}>Opened {g.opens}×</div>}
+                        <div className="gm-send-cell">
+                          <a
+                            className={`btn wa small ${!phoneCheck.valid ? 'gm-wa-dim' : ''}`}
+                            href={waHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => handlePersonalWaSend(g)}
+                          >
+                            {g.sentAt ? 'Resend via WhatsApp' : 'Send via WhatsApp'}
+                          </a>
+                          <StatusBadge guest={g} />
+                        </div>
                       </td>
                     </tr>
                   );

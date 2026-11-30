@@ -1,18 +1,32 @@
 'use client';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PLANS, PLAN_ORDER, planPrice, upgradePrice } from '@/lib/plans';
 import type { Occasion, PlanId } from '@/lib/types';
 import GuestManager from './GuestManager';
 
-export type GuestLine = { id: string; name: string; relationship: string | null; phone: string | null; customNote: string | null; code: string; opens: number; lastOpen: string | null; reply: string | null; people: number | null; note: string | null };
+export type GuestLine = {
+  id: string;
+  name: string;
+  relationship: string | null;
+  phone: string | null;
+  customNote: string | null;
+  sentAt: string | null;
+  sentVia: string | null;
+  code: string;
+  opens: number;
+  lastOpen: string | null;
+  reply: string | null;
+  people: number | null;
+  note: string | null;
+};
 export type OtherReply = { id: string; name: string; reply: string; people: number; note: string | null };
 type Stats = { guests: number; openedGuests: number; views: number; yes: number; yesPeople: number; no: number; maybe: number };
 
 type Props = {
-  manageKey: string; isNew: boolean; slug: string; plan: PlanId; pricingEnabled: boolean; occasion: Occasion; title: string; eventName: string;
-  inviteUrl: string; qr: string; guests: GuestLine[]; others: OtherReply[]; stats: Stats; payMode: 'mock' | 'razorpay' | 'off'; adNode: ReactNode;
+  manageKey: string; isNew: boolean; slug: string; plan: PlanId; pricingEnabled: boolean; occasion: Occasion; title: string; eventTitle: string; eventName: string;
+  apiBlastsUsed: number; inviteUrl: string; qr: string; guests: GuestLine[]; others: OtherReply[]; stats: Stats; payMode: 'mock' | 'razorpay' | 'off'; adNode: ReactNode;
 };
 
 const replyPill = (r: string | null) =>
@@ -26,27 +40,11 @@ export default function Dashboard(p: Props) {
   const router = useRouter();
   const plan = PLANS[p.plan];
   const refresh = () => router.refresh();
-  const [msgTpl, setMsgTpl] = useState(`Dear {name}, we would be honoured to have you with us for ${p.eventName}. Please open your invitation here: {link}`);
   const [copied, setCopied] = useState('');
-  const [bulk, setBulk] = useState('');
-  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [canPick, setCanPick] = useState(false);
-
-  useEffect(() => {
-    try { const s = localStorage.getItem('wa-message'); if (s) setMsgTpl(s); } catch { /* storage blocked */ }
-    setCanPick(typeof navigator !== 'undefined' && 'contacts' in navigator && 'ContactsManager' in window);
-  }, []);
-  const saveTpl = (v: string) => { setMsgTpl(v); try { localStorage.setItem('wa-message', v); } catch { /* ignore */ } };
-
-  const guestLink = (g: GuestLine) => (plan.personalLinks ? `${p.inviteUrl}?g=${g.code}` : p.inviteUrl);
-  const waHref = (g: GuestLine) => {
-    const text = msgTpl.replaceAll('{name}', g.name).replaceAll('{link}', guestLink(g));
-    return `https://wa.me/${g.phone ?? ''}?text=${encodeURIComponent(text)}`;
-  };
 
   const flash = async (k: string, text: string) => { if (await copy(text)) { setCopied(k); setTimeout(() => setCopied(''), 1500); } };
 
@@ -55,43 +53,6 @@ export default function Dashboard(p: Props) {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Something went wrong.');
     return d;
-  }
-
-  function parseBulk(text: string) {
-    return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
-      const parts = line.split(/[,;\t]/).map((s) => s.trim());
-      const phone = parts.find((x, i) => i > 0 && /^[+\d][\d\s-]{8,}$/.test(x)) ?? (/^[+\d][\d\s-]{8,}$/.test(parts[0]) ? parts[0] : '');
-      const name = parts[0] === phone ? '' : parts[0];
-      const rel = parts.find((x, i) => i > 0 && x !== phone) ?? '';
-      return { name, relationship: rel, phone };
-    }).filter((g) => g.name);
-  }
-
-  async function addGuests(list: { name: string; relationship?: string; phone?: string }[]) {
-    setErr(''); setOk(''); setBusy(true);
-    try {
-      const d = await post('/api/guests', { key: p.manageKey, consent, guests: list });
-      setOk(`${d.added} guest${d.added === 1 ? '' : 's'} added.`); setBulk(''); refresh();
-    } catch (e) { setErr(e instanceof Error ? e.message : 'Could not add guests.'); }
-    setBusy(false);
-  }
-
-  async function pickContacts() {
-    try {
-      const nav = navigator as unknown as { contacts: { select: (props: string[], opts: { multiple: boolean }) => Promise<{ name?: string[]; tel?: string[] }[]> } };
-      const picked = await nav.contacts.select(['name', 'tel'], { multiple: true });
-      const list = picked.filter((c) => c.name?.[0]).map((c) => ({ name: c.name![0], phone: c.tel?.[0] ?? '' }));
-      if (list.length) await addGuests(list);
-    } catch { /* cancelled */ }
-  }
-
-  async function loadCsv(file: File | undefined) {
-    if (!file) return;
-    setBulk(await file.text());
-  }
-
-  async function removeGuest(id: string) {
-    try { await post('/api/guests', { key: p.manageKey, guestId: id }, 'DELETE'); refresh(); } catch (e) { setErr(e instanceof Error ? e.message : 'Could not remove.'); }
   }
 
   async function pay(target: PlanId) {
@@ -130,7 +91,6 @@ export default function Dashboard(p: Props) {
     catch (e) { setErr(e instanceof Error ? e.message : 'Could not delete.'); setBusy(false); }
   }
 
-  const notOpened = useMemo(() => p.guests.filter((g) => g.opens === 0), [p.guests]);
   const manageUrl = typeof window !== 'undefined' ? window.location.origin + `/manage/${p.manageKey}` : `/manage/${p.manageKey}`;
   const shareText = `You are invited: ${p.inviteUrl}`;
   const upgrades = p.pricingEnabled ? PLAN_ORDER.filter((id) => PLAN_ORDER.indexOf(id) > PLAN_ORDER.indexOf(p.plan)) : [];
@@ -210,8 +170,10 @@ export default function Dashboard(p: Props) {
       <GuestManager
         manageKey={p.manageKey}
         slug={p.slug}
+        eventTitle={p.eventTitle}
         siteOrigin={p.inviteUrl.replace(/\/(i|invite)\/[^/]+$/, '')}
         initialPlan={p.plan}
+        apiBlastsUsed={p.apiBlastsUsed}
         guests={p.guests}
       />
 
