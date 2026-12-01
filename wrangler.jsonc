@@ -29,6 +29,7 @@
   },
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://invites.vikiora.com",
+    "NEXT_PUBLIC_COMING_SOON": "true",
     "PRICING_ENABLED": "true",
     "PAYMENT_MODE": "mock"
   }

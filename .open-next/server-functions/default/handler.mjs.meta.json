@@ -5119,7 +5119,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/chunks/4340.js": {
-      "bytes": 11156,
+      "bytes": 11625,
       "imports": [],
       "format": "cjs"
     },
@@ -7950,8 +7950,8 @@
       ],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/app/(site)/pricing/page.js": {
-      "bytes": 19956,
+    ".open-next/server-functions/default/.next/server/app/(site)/privacy/page.js": {
+      "bytes": 17937,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -8021,8 +8021,8 @@
       ],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/app/(site)/privacy/page.js": {
-      "bytes": 17937,
+    ".open-next/server-functions/default/.next/server/app/(site)/pricing/page.js": {
+      "bytes": 19956,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -11031,14 +11031,14 @@
           "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\pay\\order\\route.js"
         },
         {
-          "path": ".open-next/server-functions/default/.next/server/app/(site)/pricing/page.js",
-          "kind": "require-call",
-          "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\(site)\\pricing\\page.js"
-        },
-        {
           "path": ".open-next/server-functions/default/.next/server/app/(site)/privacy/page.js",
           "kind": "require-call",
           "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\(site)\\privacy\\page.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/.next/server/app/(site)/pricing/page.js",
+          "kind": "require-call",
+          "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\(site)\\pricing\\page.js"
         },
         {
           "path": ".open-next/server-functions/default/.next/server/app/api/pay/mock/route.js",
@@ -14659,7 +14659,7 @@
           "bytesInOutput": 125382
         },
         ".open-next/server-functions/default/.next/server/chunks/4340.js": {
-          "bytesInOutput": 11729
+          "bytesInOutput": 12210
         },
         ".open-next/server-functions/default/.next/server/chunks/4887.js": {
           "bytesInOutput": 147494
@@ -14865,11 +14865,11 @@
         ".open-next/server-functions/default/.next/server/app/api/pay/order/route.js": {
           "bytesInOutput": 20567
         },
-        ".open-next/server-functions/default/.next/server/app/(site)/pricing/page.js": {
-          "bytesInOutput": 20567
-        },
         ".open-next/server-functions/default/.next/server/app/(site)/privacy/page.js": {
           "bytesInOutput": 18414
+        },
+        ".open-next/server-functions/default/.next/server/app/(site)/pricing/page.js": {
+          "bytesInOutput": 20567
         },
         ".open-next/server-functions/default/.next/server/app/api/pay/mock/route.js": {
           "bytesInOutput": 15253
@@ -15283,7 +15283,7 @@
           "bytesInOutput": 73168
         }
       },
-      "bytes": 6908312
+      "bytes": 6908793
     }
   }
 }

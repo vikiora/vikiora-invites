@@ -5,8 +5,19 @@ import HeaderLocaleSwitcher from '@/components/HeaderLocaleSwitcher';
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   const pricingOn = isPricingEnabled();
+  const comingSoon = process.env.NEXT_PUBLIC_COMING_SOON === 'true';
   return (
     <>
+      {comingSoon && (
+        <div className="coming-soon-bar" role="status" aria-live="polite">
+          <div className="container coming-soon-inner">
+            <span className="cs-badge">✦ Coming Soon</span>
+            <span>
+              <strong>Vikiora Invites</strong> is currently in early preview — explore our designs &amp; bookmark <b>invites.vikiora.com</b>. Full launch &amp; bookings opening soon!
+            </span>
+          </div>
+        </div>
+      )}
       <header className="site-header">
         <div className="container">
           <Link href="/" className="brand">
