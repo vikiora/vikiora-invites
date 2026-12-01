@@ -132,16 +132,47 @@ function hydrateRow(row: Row): Row {
 
 const g = globalThis as unknown as { __db?: Promise<Client> };
 
+function pgSslOption(url: string) {
+  if (
+    process.env.PGSSL === 'require' ||
+    /sslmode=(require|verify-full|verify-ca)/i.test(url) ||
+    /\.neon\.tech\b/i.test(url)
+  ) {
+    return { rejectUnauthorized: false };
+  }
+  return undefined;
+}
+
 async function init(): Promise<Client> {
   let client: Client;
   if (process.env.DATABASE_URL) {
-    const { Pool } = await import('pg');
+    const { Pool, Client: PgClient } = await import('pg');
+    const pooledUrl = process.env.DATABASE_URL;
     const pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: pooledUrl,
       max: 5,
-      ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined,
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 10_000,
+      ssl: pgSslOption(pooledUrl),
     });
     client = { query: (s, p) => pool.query(s, p) as unknown as Promise<{ rows: Row[] }> };
+
+    // Neon best practice: run DDL / schema setup over direct (unpooled) connection when available
+    const directUrl = process.env.DATABASE_URL_UNPOOLED;
+    if (directUrl) {
+      const ddl = new PgClient({
+        connectionString: directUrl,
+        connectionTimeoutMillis: 10_000,
+        ssl: pgSslOption(directUrl),
+      });
+      await ddl.connect();
+      try {
+        for (const stmt of SCHEMA) await ddl.query(stmt);
+      } finally {
+        await ddl.end();
+      }
+      return client;
+    }
   } else {
     // Local testing: a Postgres that runs inside the app and saves to ./.data/pglite
     const { PGlite } = await import('@electric-sql/pglite');
