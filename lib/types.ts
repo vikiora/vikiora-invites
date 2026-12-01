@@ -39,6 +39,8 @@ export type InvitationStatus = 'ACTIVE' | 'EXPIRED';
 
 export type InvitationRow = {
   id: string;
+  public_uid: string;
+  user_id?: string | null;
   slug: string;
   manage_key: string;
   template: string;
@@ -54,6 +56,7 @@ export type InvitationRow = {
   original_published_event_at: Date | null;
   expires_at: Date | null;
   expired_at: Date | null;
+  api_blasts_used?: number;
   created_at: Date;
   paid_at: Date | null;
   consent_at: Date | null;
@@ -62,10 +65,14 @@ export type InvitationRow = {
 export type GuestRow = {
   id: string;
   invitation_id: string;
+  guest_contact_id?: string | null;
   name: string;
   relationship: string | null;
   phone: string | null;
+  custom_note?: string | null;
   code: string;
+  sent_at?: Date | null;
+  sent_via?: string | null;
   created_at: Date;
 };
 

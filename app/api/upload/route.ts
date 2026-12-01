@@ -54,7 +54,7 @@ export async function POST(req: Request) {
 
   const rawKey = typeof form?.get('key') === 'string' ? String(form.get('key')).trim() : '';
   const inv = rawKey ? await getInvitationByKey(rawKey) : null;
-  const prefix = inv ? `${invitePrefix(inv.id)}photos` : `invites/draft-${new Date().toISOString().slice(0, 7).replace('-', '')}/photos`;
+  const prefix = inv ? `${invitePrefix(inv.public_uid || String(inv.id))}photos` : `invites/draft-${new Date().toISOString().slice(0, 7).replace('-', '')}/photos`;
   const name = id(10).replace(/[^A-Za-z0-9]/g, 'x');
   const url = await putObject(`${prefix}/${name}-1600.webp`, large, contentType);
   await putObject(`${prefix}/${name}-800.webp`, small, contentType);

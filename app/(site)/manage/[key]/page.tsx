@@ -20,27 +20,34 @@ export default async function Manage({ params, searchParams }: { params: Promise
   if (!inv) notFound();
 
   const guests = await q<any>(
-    `SELECT g.id, g.name, g.relationship, g.phone, g.custom_note, g.sent_at, g.sent_via, g.code,
-            (SELECT count(*) FROM events e WHERE e.guest_id=g.id AND e.type='opened') AS opens,
-            (SELECT max(e.created_at) FROM events e WHERE e.guest_id=g.id AND e.type='opened') AS last_open,
-            r.reply, r.people, r.note
-       FROM guests g LEFT JOIN rsvps r ON r.guest_id=g.id
-      WHERE g.invitation_id=$1 ORDER BY g.created_at, g.name`,
+    `SELECT id, guest_name AS name, side_group AS relationship, whatsapp_number AS phone,
+            custom_note, sent_on AS sent_at, sent_via, invite_code AS code,
+            open_count AS opens, last_opened_on AS last_open,
+            reply_status AS reply, headcount AS people, rsvp_note AS note
+       FROM r_invitation_guest
+      WHERE invitation_id = $1 AND is_unlisted = 0
+      ORDER BY created_on, guest_name`,
     [inv.id],
   );
-  const others = await q<any>(`SELECT id, name, reply, people, note, created_at FROM rsvps WHERE invitation_id=$1 AND guest_id IS NULL ORDER BY created_at DESC`, [inv.id]);
+  const others = await q<any>(
+    `SELECT id, guest_name AS name, reply_status AS reply, headcount AS people, rsvp_note AS note, rsvp_on AS created_at
+       FROM r_invitation_guest
+      WHERE invitation_id = $1 AND is_unlisted = 1 AND reply_status IS NOT NULL
+      ORDER BY rsvp_on DESC`,
+    [inv.id],
+  );
   const st = await stats(inv.id);
   const inviteUrl = `${siteUrl()}/invite/${inv.slug}`;
   const qr = await QRCode.toDataURL(inviteUrl, { margin: 1, width: 320 });
 
   const lines: GuestLine[] = guests.map((g: any) => ({
-    id: g.id, name: g.name, relationship: g.relationship, phone: g.phone, customNote: g.custom_note ?? null, code: g.code,
+    id: String(g.id), name: g.name, relationship: g.relationship, phone: g.phone, customNote: g.custom_note ?? null, code: g.code,
     sentAt: g.sent_at ? new Date(g.sent_at).toISOString() : null,
     sentVia: g.sent_via ?? null,
-    opens: Number(g.opens), lastOpen: g.last_open ? new Date(g.last_open).toISOString() : null,
+    opens: Number(g.opens ?? 0), lastOpen: g.last_open ? new Date(g.last_open).toISOString() : null,
     reply: g.reply ?? null, people: g.people ?? null, note: g.note ?? null,
   }));
-  const rest: OtherReply[] = others.map((o: any) => ({ id: o.id, name: o.name, reply: o.reply, people: o.people, note: o.note }));
+  const rest: OtherReply[] = others.map((o: any) => ({ id: String(o.id), name: o.name, reply: o.reply, people: o.people ?? 1, note: o.note }));
 
   const pricingEnabled = isPricingEnabled();
   const planId = effectivePlanId(inv.plan);

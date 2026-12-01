@@ -1,4 +1,11 @@
-import { q, one, getInvitationBySlug } from './db';
+import {
+  INVITATION_SELECT,
+  getInvitationById,
+  getInvitationByKey,
+  getInvitationBySlug,
+  one,
+  q,
+} from './db';
 import type { InvitationRow, InviteConfig, PlanId } from './types';
 import { PLANS, normalizePlanId } from './plans';
 import { id, secretKey, slugify } from './util';
@@ -20,28 +27,47 @@ export async function uniqueSlug(names: string[]): Promise<string> {
   return `${base}-${id(8).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
 }
 
-export async function createInvitation(config: InviteConfig, ownerName: string | null, ownerPhone: string | null) {
-  const inv = {
-    id: id(14),
-    slug: await uniqueSlug(config.names),
-    manageKey: secretKey(),
-  };
+export async function createInvitation(
+  config: InviteConfig,
+  ownerName: string | null,
+  ownerPhone: string | null,
+  userId: string | number | null = null,
+) {
+  const publicUid = id(14);
+  const slug = await uniqueSlug(config.names);
+  const manageKey = secretKey();
+
   const now = new Date();
   const lastEventDate = resolveLastEventDate(config);
   const expiresAt = computeExpiresAt({ planId: 'free', createdAt: now, lastEventDate });
   const eventTitle = buildEventTitle(config);
 
-  await q(
-    `INSERT INTO invitations (
-       id, slug, manage_key, template, occasion, config, plan, status, event_title,
-       owner_name, owner_phone, event_at, last_event_at, expires_at
-     ) VALUES ($1,$2,$3,$4,$5,$6,'free','ACTIVE',$7,$8,$9,$10,$11,$12)`,
+  const countryCode = (config.country || 'IN').toUpperCase().slice(0, 2);
+  const languageCode = (config.language || 'en').slice(0, 16);
+
+  const inserted = await one<{ id: string }>(
+    `INSERT INTO m_invitation (
+       public_uid, user_id, slug, manage_key, occasion, plan,
+       template_code, country_code, language_code, config_json,
+       event_title, owner_name, owner_phone, event_on, last_event_on, expires_on,
+       is_expired
+     ) VALUES ($1,$2,$3,$4,$5,'free',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,0)
+     RETURNING id`,
     [
-      inv.id, inv.slug, inv.manageKey, config.template, config.occasion, JSON.stringify(config),
+      publicUid, userId, slug, manageKey, config.occasion,
+      config.template, countryCode, languageCode, JSON.stringify(config),
       eventTitle, ownerName, ownerPhone, new Date(config.dateTime), lastEventDate, expiresAt,
     ],
   );
-  return { ...inv, expiresAt: expiresAt.toISOString(), eventTitle };
+
+  return {
+    id: String(inserted?.id ?? publicUid),
+    publicUid,
+    slug,
+    manageKey,
+    expiresAt: expiresAt.toISOString(),
+    eventTitle,
+  };
 }
 
 export async function updateInvitation(
@@ -63,19 +89,22 @@ export async function updateInvitation(
     lastEventDate,
   });
   const eventTitle = buildEventTitle(config);
+  const countryCode = (config.country || 'IN').toUpperCase().slice(0, 2);
+  const languageCode = (config.language || 'en').slice(0, 16);
 
   await q(
-    `UPDATE invitations
-        SET template=$2, occasion=$3, config=$4, event_title=$5, owner_name=$6, owner_phone=$7,
-            event_at=$8, last_event_at=$9, expires_at=$10, updated_at=now()
+    `UPDATE m_invitation
+        SET template_code=$2, occasion=$3, country_code=$4, language_code=$5,
+            config_json=$6, event_title=$7, owner_name=$8, owner_phone=$9,
+            event_on=$10, last_event_on=$11, expires_on=$12, updated_on=CURRENT_TIMESTAMP
       WHERE id=$1`,
     [
-      row.id, config.template, config.occasion, JSON.stringify(config), eventTitle,
-      ownerName, ownerPhone, new Date(config.dateTime), lastEventDate, expiresAt,
+      row.id, config.template, config.occasion, countryCode, languageCode,
+      JSON.stringify(config), eventTitle, ownerName, ownerPhone,
+      new Date(config.dateTime), lastEventDate, expiresAt,
     ],
   );
 
-  // Remove photos/videos that the host took out of the invitation.
   const kept = new Set([...config.photos, config.video ?? '']);
   for (const u of [...row.config.photos, row.config.video ?? '']) {
     if (u && !kept.has(u)) await deleteImageByUrl(u).catch(() => {});
@@ -84,53 +113,48 @@ export async function updateInvitation(
 }
 
 export async function deleteInvitation(row: InvitationRow) {
-  await deletePrefix(invitePrefix(row.id)).catch(() => {});
+  await deletePrefix(invitePrefix(row.public_uid || String(row.id))).catch(() => {});
   for (const u of [...row.config.photos, row.config.video ?? '']) if (u) await deleteImageByUrl(u).catch(() => {});
-  await q('DELETE FROM invitations WHERE id=$1', [row.id]);
+  await q('DELETE FROM m_invitation WHERE id=$1', [row.id]);
 }
 
-/**
- * Unlocks a paid plan (after server verification), locks `original_published_event_at`
- * to prevent indefinite date-extending abuse, and recalculates `expires_at`.
- */
-export async function applyPlan(invitationId: string, plan: PlanId) {
+export async function applyPlan(invitationId: string | number, plan: PlanId) {
   const norm = normalizePlanId(plan);
   if (!(norm in PLANS)) return;
-  const row = await one<InvitationRow>('SELECT * FROM invitations WHERE id=$1', [invitationId]);
+  const row = await getInvitationById(invitationId);
   if (!row) return;
   const lastEventDate = row.last_event_at ? new Date(row.last_event_at) : resolveLastEventDate(row.config);
   const originalPublished = row.original_published_event_at ? new Date(row.original_published_event_at) : lastEventDate;
   const expiresAt = computeExpiresAt({ planId: norm, createdAt: row.created_at, lastEventDate });
   await q(
-    `UPDATE invitations
-        SET plan=$2, paid_at=COALESCE(paid_at, now()),
-            original_published_event_at=$3, last_event_at=$4, expires_at=$5
+    `UPDATE m_invitation
+        SET plan=$2, paid_on=COALESCE(paid_on, CURRENT_TIMESTAMP),
+            original_published_event_on=$3, last_event_on=$4, expires_on=$5,
+            updated_on=CURRENT_TIMESTAMP
       WHERE id=$1`,
-    [invitationId, norm, originalPublished, lastEventDate, expiresAt],
+    [row.id, norm, originalPublished, lastEventDate, expiresAt],
   );
 }
 
 /**
  * Privacy-First Auto-Purge for a single expired invitation:
- * 1. Recursively deletes all S3/local media under `invites/{inviteId}/` + any legacy asset URLs.
- * 2. Permanently wipes guest records, phone numbers, RSVPs, notes, events, and PII from the DB.
- * 3. Retains ONLY non-sensitive `event_title` and `status = 'EXPIRED'` so `/invite/[slug]` & `/i/[slug]`
- *    render the branded "Celebration Concluded" screen (never 404).
+ * 1. Deletes S3/local media under `invites/{public_uid}/` + any legacy URLs.
+ * 2. Deletes per-invitation rows in `r_invitation_guest` (including opens & RSVPs).
+ *    (`m_guest_contact` reusable address book stays untouched!)
+ * 3. Retains ONLY non-sensitive `event_title` and `is_expired = 1`.
  */
 export async function purgeExpiredInvitation(row: InvitationRow): Promise<void> {
-  await deletePrefix(invitePrefix(row.id)).catch(() => {});
+  await deletePrefix(invitePrefix(row.public_uid || String(row.id))).catch(() => {});
   for (const u of [...(row.config?.photos ?? []), row.config?.video ?? '']) {
     if (u) await deleteImageByUrl(u).catch(() => {});
   }
-  await q('DELETE FROM rsvps WHERE invitation_id=$1', [row.id]);
-  await q('DELETE FROM guests WHERE invitation_id=$1', [row.id]);
-  await q('DELETE FROM events WHERE invitation_id=$1', [row.id]);
+  await q('DELETE FROM r_invitation_guest WHERE invitation_id=$1', [row.id]);
 
   const preservedTitle = row.event_title || buildEventTitle(row.config);
   const scrubbedConfig: InviteConfig = {
     occasion: row.occasion,
     template: row.template,
-    language: row.config?.language === 'hi' ? 'hi' : 'en',
+    language: row.config?.language || 'en',
     names: [],
     dateTime: '',
     venue: { name: '', address: '' },
@@ -141,28 +165,23 @@ export async function purgeExpiredInvitation(row: InvitationRow): Promise<void> 
   };
 
   await q(
-    `UPDATE invitations
-        SET status='EXPIRED', expired_at=now(), event_title=$2,
-            owner_name=NULL, owner_phone=NULL, config=$3, updated_at=now()
+    `UPDATE m_invitation
+        SET is_expired=1, expired_on=CURRENT_TIMESTAMP, event_title=$2,
+            owner_name=NULL, owner_phone=NULL, config_json=$3, updated_on=CURRENT_TIMESTAMP
       WHERE id=$1`,
     [row.id, preservedTitle, JSON.stringify(scrubbedConfig)],
   );
 }
 
-/**
- * Scheduled Cleanup Worker:
- * Finds all active invitations where `now() > expires_at` (plus legacy rows > 90 days past event)
- * and executes S3 folder deletion + full PII/guest purge.
- */
 export async function runInvitationExpiryCleanup(limit = 200): Promise<{ expired: number; ids: string[] }> {
   const now = new Date();
   const cutoff90 = new Date(Date.now() - 90 * 86_400_000);
   const due = await q<InvitationRow>(
-    `SELECT * FROM invitations
-      WHERE status <> 'EXPIRED'
+    `${INVITATION_SELECT}
+      WHERE is_expired = 0
         AND (
-          (expires_at IS NOT NULL AND expires_at < $1)
-          OR (expires_at IS NULL AND event_at < $2)
+          (expires_on IS NOT NULL AND expires_on < $1)
+          OR (expires_on IS NULL AND event_on < $2)
         )
       LIMIT $3`,
     [now, cutoff90, limit],
@@ -170,25 +189,31 @@ export async function runInvitationExpiryCleanup(limit = 200): Promise<{ expired
   for (const row of due) {
     await purgeExpiredInvitation(row);
   }
-  return { expired: due.length, ids: due.map((r) => r.id) };
+  return { expired: due.length, ids: due.map((r) => String(r.id)) };
 }
 
-export async function stats(invitationId: string) {
-  const guests = await q<{ n: string }>('SELECT count(*) AS n FROM guests WHERE invitation_id=$1', [invitationId]);
-  const opened = await q<{ n: string }>(
-    `SELECT count(DISTINCT guest_id) AS n FROM events WHERE invitation_id=$1 AND type='opened' AND guest_id IS NOT NULL`,
+export async function stats(invitationId: string | number) {
+  const inv = await one<{ view_count: number }>('SELECT view_count FROM m_invitation WHERE id=$1', [invitationId]);
+  const gStats = await one<{ guests: string; opened: string }>(
+    `SELECT
+       COUNT(*) FILTER (WHERE is_unlisted = 0) AS guests,
+       COUNT(*) FILTER (WHERE is_unlisted = 0 AND open_count > 0) AS opened
+     FROM r_invitation_guest
+     WHERE invitation_id = $1`,
     [invitationId],
   );
-  const views = await q<{ n: string }>(`SELECT count(*) AS n FROM events WHERE invitation_id=$1 AND type='opened'`, [invitationId]);
-  const rs = await q<{ reply: string; n: string; p: string }>(
-    `SELECT reply, count(*) AS n, COALESCE(sum(people),0) AS p FROM rsvps WHERE invitation_id=$1 GROUP BY reply`,
+  const rs = await q<{ reply_status: string; n: string; p: string }>(
+    `SELECT reply_status, COUNT(*) AS n, COALESCE(SUM(headcount), 0) AS p
+       FROM r_invitation_guest
+      WHERE invitation_id = $1 AND reply_status IS NOT NULL
+      GROUP BY reply_status`,
     [invitationId],
   );
-  const get = (r: string) => rs.find((x) => x.reply === r);
+  const get = (r: string) => rs.find((x) => x.reply_status === r);
   return {
-    guests: Number(guests[0]?.n ?? 0),
-    openedGuests: Number(opened[0]?.n ?? 0),
-    views: Number(views[0]?.n ?? 0),
+    guests: Number(gStats?.guests ?? 0),
+    openedGuests: Number(gStats?.opened ?? 0),
+    views: Number(inv?.view_count ?? 0),
     yes: Number(get('yes')?.n ?? 0),
     yesPeople: Number(get('yes')?.p ?? 0),
     no: Number(get('no')?.n ?? 0),
@@ -197,5 +222,5 @@ export async function stats(invitationId: string) {
 }
 
 export async function ownerOf(key: string) {
-  return one<InvitationRow>('SELECT * FROM invitations WHERE manage_key=$1', [key]);
+  return getInvitationByKey(key);
 }

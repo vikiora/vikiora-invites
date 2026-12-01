@@ -22,7 +22,10 @@ export async function POST(req: Request) {
       : null;
 
   if (inv) {
-    await q(`UPDATE invitations SET expires_at = now() - interval '1 minute' WHERE id=$1`, [inv.id]);
+    await q(`UPDATE m_invitation SET expires_on = $2, updated_on = CURRENT_TIMESTAMP WHERE id = $1`, [
+      inv.id,
+      new Date(Date.now() - 60_000),
+    ]);
   }
   const result = await runInvitationExpiryCleanup();
   return json({ ok: true, expired: result.expired, slug: inv?.slug ?? null });

@@ -1,6 +1,6 @@
 import { getGuestByCode, getInvitationBySlug, q } from '@/lib/db';
 import { effectivePlan } from '@/lib/plans';
-import { clientIp, err, id, json, rateLimit } from '@/lib/util';
+import { clientIp, err, json, rateLimit } from '@/lib/util';
 
 /** Body: { slug, g?: guestCode, name?, reply: 'yes'|'no'|'maybe', people?, note? } */
 export async function POST(req: Request) {
@@ -13,13 +13,24 @@ export async function POST(req: Request) {
   const reply = ['yes', 'no', 'maybe'].includes(body.reply) ? (body.reply as string) : null;
   if (!reply) return err('Choose a reply.');
   const guest = body.g && plan.personalLinks ? await getGuestByCode(inv.id, String(body.g)) : null;
-  const name = (guest?.name || (typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '')).trim();
+  const name = (guest?.name || (typeof body.name === 'string' ? body.name.trim().slice(0, 100) : '')).trim();
   if (!name) return err('Enter your name.');
   const people = reply === 'no' ? 0 : Math.min(10, Math.max(1, Math.floor(Number(body.people) || 1)));
   const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) || null : null;
-  if (guest) await q('DELETE FROM rsvps WHERE guest_id=$1', [guest.id]);
-  await q('INSERT INTO rsvps (id, invitation_id, guest_id, name, reply, people, note) VALUES ($1,$2,$3,$4,$5,$6,$7)', [
-    id(12), inv.id, guest?.id ?? null, name, reply, people, note,
-  ]);
+
+  if (guest) {
+    await q(
+      `UPDATE r_invitation_guest
+          SET reply_status = $2, headcount = $3, rsvp_note = $4, rsvp_on = CURRENT_TIMESTAMP, updated_on = CURRENT_TIMESTAMP
+        WHERE id = $1 AND invitation_id = $5`,
+      [guest.id, reply, people, note, inv.id],
+    );
+  } else {
+    await q(
+      `INSERT INTO r_invitation_guest (invitation_id, guest_name, is_unlisted, reply_status, headcount, rsvp_note, rsvp_on)
+       VALUES ($1, $2, 1, $3, $4, $5, CURRENT_TIMESTAMP)`,
+      [inv.id, name, reply, people, note],
+    );
+  }
   return json({ ok: true });
 }

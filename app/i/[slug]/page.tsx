@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getGuestByCode, getInvitationBySlug, one } from '@/lib/db';
+import { getGuestByCode, getGuestById, getInvitationBySlug } from '@/lib/db';
 import { PLANS, effectivePlanId } from '@/lib/plans';
 import { getTemplate, getAllTemplateRecords } from '@/lib/templates';
 import { buildEventTitle, computeExpiresAt, isInvitationExpired, resolveLastEventDate } from '@/lib/expiry';
@@ -73,7 +73,7 @@ export default async function InvitationPage({ params, searchParams }: Props) {
   if (g && plan.personalLinks) {
     guestRow = await getGuestByCode(inv.id, g);
   } else if (gid && plan.personalLinks) {
-    guestRow = await one<GuestRow>('SELECT * FROM guests WHERE invitation_id=$1 AND id=$2', [inv.id, gid]);
+    guestRow = await getGuestById(inv.id, gid);
   }
 
   const cleanGuestParam = typeof guestParam === 'string'

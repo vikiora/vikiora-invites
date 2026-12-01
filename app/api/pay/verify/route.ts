@@ -11,13 +11,18 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => null);
   if (!b?.orderId || !b?.paymentId || !b?.signature) return err('Missing payment details.');
   if (!verifyCheckoutSignature(String(b.orderId), String(b.paymentId), String(b.signature))) return err('Payment could not be verified.', 400);
-  const pay = await one<{ id: string; invitation_id: string; plan: PlanId; status: string }>(
-    'SELECT id, invitation_id, plan, status FROM payments WHERE gateway_order_id=$1',
+  const pay = await one<{ id: string; invitation_id: string; plan: PlanId; payment_status: string }>(
+    'SELECT id, invitation_id, plan, payment_status FROM t_payment WHERE payment_provider_ref = $1',
     [String(b.orderId)],
   );
   if (!pay) return err('Unknown order.', 404);
-  if (pay.status !== 'paid') {
-    await q(`UPDATE payments SET status='paid', gateway_payment_id=$2 WHERE id=$1`, [pay.id, String(b.paymentId)]);
+  if (pay.payment_status !== 'approved') {
+    await q(
+      `UPDATE t_payment
+          SET payment_status = 'approved', received_amount = amount, updated_on = CURRENT_TIMESTAMP
+        WHERE id = $1`,
+      [pay.id],
+    );
     await applyPlan(pay.invitation_id, pay.plan);
   }
   return json({ ok: true });

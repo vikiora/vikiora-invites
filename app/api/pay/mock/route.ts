@@ -11,10 +11,20 @@ export async function POST(req: Request) {
   if (paymentMode() !== 'mock') return err('Not found', 404);
   const b = await req.json().catch(() => null);
   const pay = b?.paymentId
-    ? await one<{ id: string; invitation_id: string; plan: PlanId }>('SELECT id, invitation_id, plan FROM payments WHERE id=$1 AND gateway_order_id IS NULL', [String(b.paymentId)])
+    ? await one<{ id: string; invitation_id: string; plan: PlanId; amount: string }>(
+        `SELECT id, invitation_id, plan, amount
+           FROM t_payment
+          WHERE guid = $1 AND payment_provider = 'mock' AND payment_provider_ref IS NULL`,
+        [String(b.paymentId)],
+      )
     : null;
   if (!pay) return err('Unknown payment.', 404);
-  await q(`UPDATE payments SET status='paid' WHERE id=$1`, [pay.id]);
+  await q(
+    `UPDATE t_payment
+        SET payment_status = 'approved', received_amount = amount, updated_on = CURRENT_TIMESTAMP
+      WHERE id = $1`,
+    [pay.id],
+  );
   await applyPlan(pay.invitation_id, pay.plan);
   return json({ ok: true });
 }

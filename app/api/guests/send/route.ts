@@ -17,12 +17,6 @@ type GuestDbRow = {
   sent_at: string | null;
 };
 
-/**
- * WhatsApp Business Cloud API dispatch hook.
- * When WHATSAPP_API_TOKEN and WHATSAPP_PHONE_NUMBER_ID are configured in env,
- * sends real WhatsApp Business API messages. Otherwise runs in safe sandbox mode
- * so hosts and developers can test the full Gold/Platinum Auto-Send flow.
- */
 async function dispatchWhatsAppBusinessApi(
   toE164: string,
   bodyText: string,
@@ -64,16 +58,6 @@ async function dispatchWhatsAppBusinessApi(
   }
 }
 
-/**
- * Mark personal wa.me send OR trigger Vikiora WhatsApp Business API bulk auto-send.
- * Body: {
- *   key: string,
- *   mode: 'wa_me' | 'vikiora_api',
- *   guestIds?: string[],
- *   messageTemplate?: string,
- *   origin?: string
- * }
- */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const inv = body?.key ? await getInvitationByKey(String(body.key)) : null;
@@ -81,27 +65,22 @@ export async function POST(req: Request) {
 
   const mode = body?.mode === 'vikiora_api' ? 'vikiora_api' : 'wa_me';
   const requestedIds: string[] = Array.isArray(body?.guestIds)
-    ? body.guestIds.filter((x: unknown): x is string => typeof x === 'string' && x.length > 0)
+    ? body.guestIds.map(String).filter((x: string) => x.length > 0)
     : [];
 
-  // 1-Click Personal WhatsApp Sender (wa.me): available on ALL plans (zero API cost)
   if (mode === 'wa_me') {
     if (!requestedIds.length) return err('Select at least one guest to mark as sent.');
     for (const gid of requestedIds) {
       await q(
-        `UPDATE guests SET sent_at = COALESCE(sent_at, now()), sent_via = 'wa_me'
+        `UPDATE r_invitation_guest
+            SET sent_on = COALESCE(sent_on, CURRENT_TIMESTAMP), sent_via = 'wa_me', updated_on = CURRENT_TIMESTAMP
           WHERE id = $1 AND invitation_id = $2`,
         [gid, inv.id],
-      );
-      await q(
-        `INSERT INTO events (invitation_id, guest_id, type, ua) VALUES ($1, $2, 'sent', 'wa_me')`,
-        [inv.id, gid],
       );
     }
     return json({ ok: true, mode: 'wa_me', sent: requestedIds.length });
   }
 
-  // Auto-Send All via Vikiora (WhatsApp Business API): Gold (100) & Platinum (500)
   const plan = effectivePlan(inv.plan);
   if (plan.autoApiQuota <= 0) {
     return err(
@@ -110,16 +89,19 @@ export async function POST(req: Request) {
     );
   }
 
-  const used = Number((inv as unknown as { api_blasts_used?: number }).api_blasts_used ?? 0);
+  const used = Number(inv.api_blasts_used ?? 0);
   const remainingQuota = Math.max(0, plan.autoApiQuota - used);
 
   const allGuests = await q<GuestDbRow>(
-    `SELECT id, name, phone, custom_note, sent_at FROM guests WHERE invitation_id = $1 ORDER BY created_at, name`,
+    `SELECT id, guest_name AS name, whatsapp_number AS phone, custom_note, sent_on AS sent_at
+       FROM r_invitation_guest
+      WHERE invitation_id = $1 AND is_unlisted = 0
+      ORDER BY created_on, guest_name`,
     [inv.id],
   );
 
   const targets = requestedIds.length
-    ? allGuests.filter((g) => requestedIds.includes(g.id))
+    ? allGuests.filter((g) => requestedIds.includes(String(g.id)))
     : allGuests.filter((g) => !g.sent_at);
 
   const validTargets: (GuestDbRow & { normalizedPhone: string })[] = [];
@@ -165,7 +147,7 @@ export async function POST(req: Request) {
   let dispatchMode: 'live' | 'simulated' = 'simulated';
 
   for (const g of validTargets) {
-    const inviteLink = buildPersonalizedInviteUrl(origin, inv.slug, g.name, g.id);
+    const inviteLink = buildPersonalizedInviteUrl(origin, inv.slug, g.name, String(g.id));
     const message = renderWhatsAppMessage(template, {
       guestName: g.name,
       eventTitle,
@@ -177,12 +159,10 @@ export async function POST(req: Request) {
     if (res.ok) {
       sentCount++;
       await q(
-        `UPDATE guests SET sent_at = now(), sent_via = 'vikiora_api' WHERE id = $1 AND invitation_id = $2`,
+        `UPDATE r_invitation_guest
+            SET sent_on = CURRENT_TIMESTAMP, sent_via = 'vikiora_api', updated_on = CURRENT_TIMESTAMP
+          WHERE id = $1 AND invitation_id = $2`,
         [g.id, inv.id],
-      );
-      await q(
-        `INSERT INTO events (invitation_id, guest_id, type, ua) VALUES ($1, $2, 'sent', 'vikiora_api')`,
-        [inv.id, g.id],
       );
     } else {
       failedCount++;
@@ -191,7 +171,9 @@ export async function POST(req: Request) {
 
   if (sentCount > 0) {
     await q(
-      `UPDATE invitations SET api_blasts_used = COALESCE(api_blasts_used, 0) + $2 WHERE id = $1`,
+      `UPDATE m_invitation
+          SET api_blasts_used = COALESCE(api_blasts_used, 0) + $2, updated_on = CURRENT_TIMESTAMP
+        WHERE id = $1`,
       [inv.id, sentCount],
     );
   }
