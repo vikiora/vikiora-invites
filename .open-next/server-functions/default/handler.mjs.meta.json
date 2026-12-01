@@ -3252,102 +3252,107 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/i/[slug]/opengraph-image/route_client-reference-manifest.js": {
-      "bytes": 8668,
+      "bytes": 10411,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/dev/simulate-expiry/route_client-reference-manifest.js": {
-      "bytes": 8091,
+      "bytes": 9822,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/invitations/[key]/route_client-reference-manifest.js": {
-      "bytes": 8172,
+      "bytes": 9903,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/uploads/[...path]/route_client-reference-manifest.js": {
-      "bytes": 8078,
+      "bytes": 9809,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/cron/cleanup/route_client-reference-manifest.js": {
-      "bytes": 8077,
+      "bytes": 9808,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/invitations/route_client-reference-manifest.js": {
-      "bytes": 8074,
+      "bytes": 9805,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/pay/webhook/route_client-reference-manifest.js": {
-      "bytes": 8075,
+      "bytes": 9806,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/guests/send/route_client-reference-manifest.js": {
-      "bytes": 8155,
+      "bytes": 9886,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/pay/verify/route_client-reference-manifest.js": {
-      "bytes": 8073,
+      "bytes": 9804,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/ics/[slug]/route_client-reference-manifest.js": {
-      "bytes": 8073,
+      "bytes": 9804,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/pay/order/route_client-reference-manifest.js": {
-      "bytes": 8071,
+      "bytes": 9802,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/pay/mock/route_client-reference-manifest.js": {
-      "bytes": 8069,
+      "bytes": 9800,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/sitemap.xml/route_client-reference-manifest.js": {
-      "bytes": 8065,
+      "bytes": 9796,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/robots.txt/route_client-reference-manifest.js": {
-      "bytes": 8063,
+      "bytes": 9794,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/upload/route_client-reference-manifest.js": {
-      "bytes": 8064,
+      "bytes": 9795,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/guests/route_client-reference-manifest.js": {
-      "bytes": 8064,
+      "bytes": 9795,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/video/route_client-reference-manifest.js": {
-      "bytes": 8062,
+      "bytes": 9793,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/track/route_client-reference-manifest.js": {
-      "bytes": 8062,
+      "bytes": 9793,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/rsvp/route_client-reference-manifest.js": {
-      "bytes": 8060,
+      "bytes": 9791,
+      "imports": [],
+      "format": "cjs"
+    },
+    ".open-next/server-functions/default/.next/server/app/api/geo/route_client-reference-manifest.js": {
+      "bytes": 9789,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/node_modules/next/dist/server/load-manifest.external.js": {
-      "bytes": 106676,
+      "bytes": 113072,
       "imports": [
         {
           "path": "path",
@@ -3463,6 +3468,11 @@
           "path": ".open-next/server-functions/default/.next/server/app/api/rsvp/route_client-reference-manifest.js",
           "kind": "require-call",
           "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\rsvp\\route_client-reference-manifest.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/.next/server/app/api/geo/route_client-reference-manifest.js",
+          "kind": "require-call",
+          "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\geo\\route_client-reference-manifest.js"
         }
       ],
       "format": "cjs"
@@ -5078,6 +5088,11 @@
       ],
       "format": "esm"
     },
+    ".open-next/server-functions/default/.next/server/chunks/1413.js": {
+      "bytes": 27864,
+      "imports": [],
+      "format": "cjs"
+    },
     ".open-next/server-functions/default/.next/server/chunks/1470.js": {
       "bytes": 11765,
       "imports": [],
@@ -5103,6 +5118,11 @@
       "imports": [],
       "format": "cjs"
     },
+    ".open-next/server-functions/default/.next/server/chunks/4340.js": {
+      "bytes": 11156,
+      "imports": [],
+      "format": "cjs"
+    },
     ".open-next/server-functions/default/.next/server/chunks/4887.js": {
       "bytes": 139727,
       "imports": [],
@@ -5119,13 +5139,13 @@
       ],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/chunks/6516.js": {
-      "bytes": 26516,
+    ".open-next/server-functions/default/.next/server/chunks/6399.js": {
+      "bytes": 11758,
       "imports": [],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/chunks/6596.js": {
-      "bytes": 9568,
+    ".open-next/server-functions/default/.next/server/chunks/6516.js": {
+      "bytes": 43780,
       "imports": [],
       "format": "cjs"
     },
@@ -5140,17 +5160,12 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/chunks/7364.js": {
-      "bytes": 15725,
+      "bytes": 22433,
       "imports": [],
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/chunks/7752.js": {
       "bytes": 412825,
-      "imports": [],
-      "format": "cjs"
-    },
-    ".open-next/server-functions/default/.next/server/chunks/7791.js": {
-      "bytes": 10424,
       "imports": [],
       "format": "cjs"
     },
@@ -5160,8 +5175,13 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/webpack-runtime.js": {
-      "bytes": 2534,
+      "bytes": 2599,
       "imports": [
+        {
+          "path": ".open-next/server-functions/default/.next/server/chunks/1413.js",
+          "kind": "require-call",
+          "original": "./chunks/1413.js"
+        },
         {
           "path": ".open-next/server-functions/default/.next/server/chunks/1470.js",
           "kind": "require-call",
@@ -5188,6 +5208,11 @@
           "original": "./chunks/3815.js"
         },
         {
+          "path": ".open-next/server-functions/default/.next/server/chunks/4340.js",
+          "kind": "require-call",
+          "original": "./chunks/4340.js"
+        },
+        {
           "path": ".open-next/server-functions/default/.next/server/chunks/4887.js",
           "kind": "require-call",
           "original": "./chunks/4887.js"
@@ -5198,14 +5223,14 @@
           "original": "./chunks/5611.js"
         },
         {
+          "path": ".open-next/server-functions/default/.next/server/chunks/6399.js",
+          "kind": "require-call",
+          "original": "./chunks/6399.js"
+        },
+        {
           "path": ".open-next/server-functions/default/.next/server/chunks/6516.js",
           "kind": "require-call",
           "original": "./chunks/6516.js"
-        },
-        {
-          "path": ".open-next/server-functions/default/.next/server/chunks/6596.js",
-          "kind": "require-call",
-          "original": "./chunks/6596.js"
         },
         {
           "path": ".open-next/server-functions/default/.next/server/chunks/6667.js",
@@ -5226,11 +5251,6 @@
           "path": ".open-next/server-functions/default/.next/server/chunks/7752.js",
           "kind": "require-call",
           "original": "./chunks/7752.js"
-        },
-        {
-          "path": ".open-next/server-functions/default/.next/server/chunks/7791.js",
-          "kind": "require-call",
-          "original": "./chunks/7791.js"
         },
         {
           "path": ".open-next/server-functions/default/.next/server/chunks/9368.js",
@@ -6878,7 +6898,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/invitations/[key]/route.js": {
-      "bytes": 16070,
+      "bytes": 15897,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -6964,7 +6984,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/guides/[slug]/page.js": {
-      "bytes": 26734,
+      "bytes": 26739,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -7035,7 +7055,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/manage/[key]/page.js": {
-      "bytes": 131947,
+      "bytes": 131952,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -7389,7 +7409,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/api/invitations/route.js": {
-      "bytes": 15490,
+      "bytes": 15317,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -7561,7 +7581,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/templates/page.js": {
-      "bytes": 23694,
+      "bytes": 23699,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -7789,7 +7809,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/demo/[template]/page.js": {
-      "bytes": 17051,
+      "bytes": 23759,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -7931,7 +7951,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/pricing/page.js": {
-      "bytes": 19951,
+      "bytes": 19956,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -8002,7 +8022,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/privacy/page.js": {
-      "bytes": 17932,
+      "bytes": 17937,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -8245,7 +8265,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/create/page.js": {
-      "bytes": 46641,
+      "bytes": 48702,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -8321,7 +8341,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/guides/page.js": {
-      "bytes": 20480,
+      "bytes": 20485,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -8458,7 +8478,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/terms/page.js": {
-      "bytes": 17312,
+      "bytes": 17317,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -10020,74 +10040,8 @@
       ],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/app/api/track/route.js": {
-      "bytes": 18099,
-      "imports": [
-        {
-          "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
-          "kind": "require-call",
-          "original": "next/dist/shared/lib/router/utils/app-paths"
-        },
-        {
-          "path": ".open-next/server-functions/default/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js",
-          "kind": "require-call",
-          "original": "next/dist/compiled/next-server/app-page.runtime.prod.js"
-        },
-        {
-          "path": "fs",
-          "kind": "require-call",
-          "external": true
-        },
-        {
-          "path": ".open-next/server-functions/default/node_modules/next/dist/server/app-render/work-async-storage.external.js",
-          "kind": "require-call",
-          "original": "next/dist/server/app-render/work-async-storage.external.js"
-        },
-        {
-          "path": "path",
-          "kind": "require-call",
-          "external": true
-        },
-        {
-          "path": ".open-next/server-functions/default/node_modules/next/dist/compiled/next-server/app-route.runtime.prod.js",
-          "kind": "require-call",
-          "original": "next/dist/compiled/next-server/app-route.runtime.prod.js"
-        },
-        {
-          "path": "crypto",
-          "kind": "require-call",
-          "external": true
-        },
-        {
-          "path": ".open-next/server-functions/default/node_modules/next/dist/server/app-render/work-unit-async-storage.external.js",
-          "kind": "require-call",
-          "original": "next/dist/server/app-render/work-unit-async-storage.external.js"
-        },
-        {
-          "path": ".open-next/server-functions/default/node_modules/pg/esm/index.mjs",
-          "kind": "dynamic-import",
-          "original": "pg"
-        },
-        {
-          "path": ".open-next/server-functions/default/node_modules/@electric-sql/pglite/dist/index.js",
-          "kind": "dynamic-import",
-          "original": "@electric-sql/pglite"
-        },
-        {
-          "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/no-fallback-error.external.js",
-          "kind": "require-call",
-          "original": "next/dist/shared/lib/no-fallback-error.external"
-        },
-        {
-          "path": ".open-next/server-functions/default/.next/server/webpack-runtime.js",
-          "kind": "require-call",
-          "original": "../../../webpack-runtime.js"
-        }
-      ],
-      "format": "cjs"
-    },
     ".open-next/server-functions/default/.next/server/app/_not-found/page.js": {
-      "bytes": 18954,
+      "bytes": 15140,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -10153,6 +10107,72 @@
           "path": ".open-next/server-functions/default/.next/server/webpack-runtime.js",
           "kind": "require-call",
           "original": "../../webpack-runtime.js"
+        }
+      ],
+      "format": "cjs"
+    },
+    ".open-next/server-functions/default/.next/server/app/api/track/route.js": {
+      "bytes": 18099,
+      "imports": [
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
+          "kind": "require-call",
+          "original": "next/dist/shared/lib/router/utils/app-paths"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js",
+          "kind": "require-call",
+          "original": "next/dist/compiled/next-server/app-page.runtime.prod.js"
+        },
+        {
+          "path": "fs",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/server/app-render/work-async-storage.external.js",
+          "kind": "require-call",
+          "original": "next/dist/server/app-render/work-async-storage.external.js"
+        },
+        {
+          "path": "path",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/compiled/next-server/app-route.runtime.prod.js",
+          "kind": "require-call",
+          "original": "next/dist/compiled/next-server/app-route.runtime.prod.js"
+        },
+        {
+          "path": "crypto",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/server/app-render/work-unit-async-storage.external.js",
+          "kind": "require-call",
+          "original": "next/dist/server/app-render/work-unit-async-storage.external.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/pg/esm/index.mjs",
+          "kind": "dynamic-import",
+          "original": "pg"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/@electric-sql/pglite/dist/index.js",
+          "kind": "dynamic-import",
+          "original": "@electric-sql/pglite"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/no-fallback-error.external.js",
+          "kind": "require-call",
+          "original": "next/dist/shared/lib/no-fallback-error.external"
+        },
+        {
+          "path": ".open-next/server-functions/default/.next/server/webpack-runtime.js",
+          "kind": "require-call",
+          "original": "../../../webpack-runtime.js"
         }
       ],
       "format": "cjs"
@@ -10295,6 +10315,67 @@
           "path": ".open-next/server-functions/default/node_modules/@electric-sql/pglite/dist/index.js",
           "kind": "dynamic-import",
           "original": "@electric-sql/pglite"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/no-fallback-error.external.js",
+          "kind": "require-call",
+          "original": "next/dist/shared/lib/no-fallback-error.external"
+        },
+        {
+          "path": ".open-next/server-functions/default/.next/server/webpack-runtime.js",
+          "kind": "require-call",
+          "original": "../../../webpack-runtime.js"
+        }
+      ],
+      "format": "cjs"
+    },
+    ".open-next/server-functions/default/.next/server/app/api/geo/route.js": {
+      "bytes": 8956,
+      "imports": [
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
+          "kind": "require-call",
+          "original": "next/dist/shared/lib/router/utils/app-paths"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/server/app-render/after-task-async-storage.external.js",
+          "kind": "require-call",
+          "original": "next/dist/server/app-render/after-task-async-storage.external.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js",
+          "kind": "require-call",
+          "original": "next/dist/compiled/next-server/app-page.runtime.prod.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/server/app-render/action-async-storage.external.js",
+          "kind": "require-call",
+          "original": "next/dist/server/app-render/action-async-storage.external.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/server/app-render/work-async-storage.external.js",
+          "kind": "require-call",
+          "original": "next/dist/server/app-render/work-async-storage.external.js"
+        },
+        {
+          "path": "path",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/compiled/next-server/app-route.runtime.prod.js",
+          "kind": "require-call",
+          "original": "next/dist/compiled/next-server/app-route.runtime.prod.js"
+        },
+        {
+          "path": "crypto",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": ".open-next/server-functions/default/node_modules/next/dist/server/app-render/work-unit-async-storage.external.js",
+          "kind": "require-call",
+          "original": "next/dist/server/app-render/work-unit-async-storage.external.js"
         },
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/no-fallback-error.external.js",
@@ -10689,7 +10770,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/.next/server/app/(site)/page.js": {
-      "bytes": 33903,
+      "bytes": 36747,
       "imports": [
         {
           "path": ".open-next/server-functions/default/node_modules/next/dist/shared/lib/router/utils/app-paths.js",
@@ -10827,7 +10908,7 @@
       "format": "cjs"
     },
     ".open-next/server-functions/default/node_modules/next/dist/server/require.js": {
-      "bytes": 21370,
+      "bytes": 22773,
       "imports": [
         {
           "path": "path",
@@ -11005,14 +11086,14 @@
           "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\upload\\route.js"
         },
         {
-          "path": ".open-next/server-functions/default/.next/server/app/api/track/route.js",
-          "kind": "require-call",
-          "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\track\\route.js"
-        },
-        {
           "path": ".open-next/server-functions/default/.next/server/app/_not-found/page.js",
           "kind": "require-call",
           "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\_not-found\\page.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/.next/server/app/api/track/route.js",
+          "kind": "require-call",
+          "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\track\\route.js"
         },
         {
           "path": ".open-next/server-functions/default/.next/server/app/api/video/route.js",
@@ -11023,6 +11104,11 @@
           "path": ".open-next/server-functions/default/.next/server/app/api/rsvp/route.js",
           "kind": "require-call",
           "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\rsvp\\route.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/.next/server/app/api/geo/route.js",
+          "kind": "require-call",
+          "original": "D:\\One Drive\\OneDrive\\Desktop\\invite-platform\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\geo\\route.js"
         },
         {
           "path": ".open-next/server-functions/default/.next/server/app/i/[slug]/page.js",
@@ -11984,7 +12070,7 @@
       "format": "esm"
     },
     ".open-next/server-functions/default/index.mjs": {
-      "bytes": 104764,
+      "bytes": 104836,
       "imports": [
         {
           "path": "node:module",
@@ -13309,7 +13395,7 @@
           "external": true
         },
         {
-          "path": "fs",
+          "path": "util",
           "kind": "require-call",
           "external": true
         },
@@ -13324,7 +13410,7 @@
           "external": true
         },
         {
-          "path": "util",
+          "path": "fs",
           "kind": "require-call",
           "external": true
         },
@@ -13370,6 +13456,16 @@
         },
         {
           "path": "fs",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "path",
+          "kind": "require-call",
+          "external": true
+        },
+        {
+          "path": "crypto",
           "kind": "require-call",
           "external": true
         },
@@ -14254,64 +14350,67 @@
           "bytesInOutput": 589
         },
         ".open-next/server-functions/default/.next/server/app/i/[slug]/opengraph-image/route_client-reference-manifest.js": {
-          "bytesInOutput": 8059
+          "bytesInOutput": 9691
         },
         ".open-next/server-functions/default/.next/server/app/api/dev/simulate-expiry/route_client-reference-manifest.js": {
-          "bytesInOutput": 7482
+          "bytesInOutput": 9102
         },
         ".open-next/server-functions/default/.next/server/app/api/invitations/[key]/route_client-reference-manifest.js": {
-          "bytesInOutput": 7561
+          "bytesInOutput": 9181
         },
         ".open-next/server-functions/default/.next/server/app/uploads/[...path]/route_client-reference-manifest.js": {
-          "bytesInOutput": 7463
+          "bytesInOutput": 9083
         },
         ".open-next/server-functions/default/.next/server/app/api/cron/cleanup/route_client-reference-manifest.js": {
-          "bytesInOutput": 7461
+          "bytesInOutput": 9081
         },
         ".open-next/server-functions/default/.next/server/app/api/invitations/route_client-reference-manifest.js": {
-          "bytesInOutput": 7457
+          "bytesInOutput": 9077
         },
         ".open-next/server-functions/default/.next/server/app/api/pay/webhook/route_client-reference-manifest.js": {
-          "bytesInOutput": 7458
+          "bytesInOutput": 9078
         },
         ".open-next/server-functions/default/.next/server/app/api/guests/send/route_client-reference-manifest.js": {
-          "bytesInOutput": 7538
+          "bytesInOutput": 9158
         },
         ".open-next/server-functions/default/.next/server/app/api/pay/verify/route_client-reference-manifest.js": {
-          "bytesInOutput": 7455
+          "bytesInOutput": 9075
         },
         ".open-next/server-functions/default/.next/server/app/api/ics/[slug]/route_client-reference-manifest.js": {
-          "bytesInOutput": 7456
+          "bytesInOutput": 9076
         },
         ".open-next/server-functions/default/.next/server/app/api/pay/order/route_client-reference-manifest.js": {
-          "bytesInOutput": 7453
+          "bytesInOutput": 9073
         },
         ".open-next/server-functions/default/.next/server/app/api/pay/mock/route_client-reference-manifest.js": {
-          "bytesInOutput": 7450
+          "bytesInOutput": 9070
         },
         ".open-next/server-functions/default/.next/server/app/sitemap.xml/route_client-reference-manifest.js": {
-          "bytesInOutput": 7445
+          "bytesInOutput": 9065
         },
         ".open-next/server-functions/default/.next/server/app/robots.txt/route_client-reference-manifest.js": {
-          "bytesInOutput": 7442
+          "bytesInOutput": 9062
         },
         ".open-next/server-functions/default/.next/server/app/api/upload/route_client-reference-manifest.js": {
-          "bytesInOutput": 7443
+          "bytesInOutput": 9063
         },
         ".open-next/server-functions/default/.next/server/app/api/guests/route_client-reference-manifest.js": {
-          "bytesInOutput": 7443
+          "bytesInOutput": 9063
         },
         ".open-next/server-functions/default/.next/server/app/api/video/route_client-reference-manifest.js": {
-          "bytesInOutput": 7440
+          "bytesInOutput": 9060
         },
         ".open-next/server-functions/default/.next/server/app/api/track/route_client-reference-manifest.js": {
-          "bytesInOutput": 7440
+          "bytesInOutput": 9060
         },
         ".open-next/server-functions/default/.next/server/app/api/rsvp/route_client-reference-manifest.js": {
-          "bytesInOutput": 7437
+          "bytesInOutput": 9057
+        },
+        ".open-next/server-functions/default/.next/server/app/api/geo/route_client-reference-manifest.js": {
+          "bytesInOutput": 9054
         },
         ".open-next/server-functions/default/node_modules/next/dist/server/load-manifest.external.js": {
-          "bytesInOutput": 94801
+          "bytesInOutput": 100584
         },
         ".open-next/server-functions/default/node_modules/next/dist/server/app-render/action-async-storage-instance.js": {
           "bytesInOutput": 504
@@ -14541,8 +14640,11 @@
         ".open-next/server-functions/default/node_modules/next/dist/compiled/@vercel/og/index.edge.js": {
           "bytesInOutput": 550443
         },
+        ".open-next/server-functions/default/.next/server/chunks/1413.js": {
+          "bytesInOutput": 34252
+        },
         ".open-next/server-functions/default/.next/server/chunks/1470.js": {
-          "bytesInOutput": 12267
+          "bytesInOutput": 12268
         },
         ".open-next/server-functions/default/.next/server/chunks/1692.js": {
           "bytesInOutput": 35647
@@ -14556,17 +14658,20 @@
         ".open-next/server-functions/default/.next/server/chunks/3815.js": {
           "bytesInOutput": 125382
         },
+        ".open-next/server-functions/default/.next/server/chunks/4340.js": {
+          "bytesInOutput": 11729
+        },
         ".open-next/server-functions/default/.next/server/chunks/4887.js": {
           "bytesInOutput": 147494
         },
         ".open-next/server-functions/default/.next/server/chunks/5611.js": {
           "bytesInOutput": 73278
         },
-        ".open-next/server-functions/default/.next/server/chunks/6516.js": {
-          "bytesInOutput": 30653
+        ".open-next/server-functions/default/.next/server/chunks/6399.js": {
+          "bytesInOutput": 12318
         },
-        ".open-next/server-functions/default/.next/server/chunks/6596.js": {
-          "bytesInOutput": 10031
+        ".open-next/server-functions/default/.next/server/chunks/6516.js": {
+          "bytesInOutput": 59368
         },
         ".open-next/server-functions/default/.next/server/chunks/6667.js": {
           "bytesInOutput": 245195
@@ -14575,19 +14680,16 @@
           "bytesInOutput": 76669
         },
         ".open-next/server-functions/default/.next/server/chunks/7364.js": {
-          "bytesInOutput": 16344
+          "bytesInOutput": 23309
         },
         ".open-next/server-functions/default/.next/server/chunks/7752.js": {
           "bytesInOutput": 467677
-        },
-        ".open-next/server-functions/default/.next/server/chunks/7791.js": {
-          "bytesInOutput": 10983
         },
         ".open-next/server-functions/default/.next/server/chunks/9368.js": {
           "bytesInOutput": 4349
         },
         ".open-next/server-functions/default/.next/server/webpack-runtime.js": {
-          "bytesInOutput": 2499
+          "bytesInOutput": 2543
         },
         ".open-next/server-functions/default/.next/server/app/i/[slug]/opengraph-image/route.js": {
           "bytesInOutput": 24149
@@ -14725,13 +14827,13 @@
           "bytesInOutput": 14240
         },
         ".open-next/server-functions/default/.next/server/app/api/invitations/[key]/route.js": {
-          "bytesInOutput": 16910
+          "bytesInOutput": 16743
         },
         ".open-next/server-functions/default/.next/server/app/(site)/guides/[slug]/page.js": {
-          "bytesInOutput": 27541
+          "bytesInOutput": 27546
         },
         ".open-next/server-functions/default/.next/server/app/(site)/manage/[key]/page.js": {
-          "bytesInOutput": 140003
+          "bytesInOutput": 140008
         },
         ".open-next/server-functions/default/.next/server/app/uploads/[...path]/route.js": {
           "bytesInOutput": 13045
@@ -14743,13 +14845,13 @@
           "bytesInOutput": 12678
         },
         ".open-next/server-functions/default/.next/server/app/api/invitations/route.js": {
-          "bytesInOutput": 16291
+          "bytesInOutput": 16124
         },
         ".open-next/server-functions/default/.next/server/app/api/pay/webhook/route.js": {
           "bytesInOutput": 15526
         },
         ".open-next/server-functions/default/.next/server/app/(site)/templates/page.js": {
-          "bytesInOutput": 24521
+          "bytesInOutput": 24526
         },
         ".open-next/server-functions/default/.next/server/app/api/ics/[slug]/route.js": {
           "bytesInOutput": 13651
@@ -14758,16 +14860,16 @@
           "bytesInOutput": 15470
         },
         ".open-next/server-functions/default/.next/server/app/demo/[template]/page.js": {
-          "bytesInOutput": 17661
+          "bytesInOutput": 24626
         },
         ".open-next/server-functions/default/.next/server/app/api/pay/order/route.js": {
           "bytesInOutput": 20567
         },
         ".open-next/server-functions/default/.next/server/app/(site)/pricing/page.js": {
-          "bytesInOutput": 20562
+          "bytesInOutput": 20567
         },
         ".open-next/server-functions/default/.next/server/app/(site)/privacy/page.js": {
-          "bytesInOutput": 18409
+          "bytesInOutput": 18414
         },
         ".open-next/server-functions/default/.next/server/app/api/pay/mock/route.js": {
           "bytesInOutput": 15253
@@ -14776,16 +14878,16 @@
           "bytesInOutput": 16177
         },
         ".open-next/server-functions/default/.next/server/app/(site)/create/page.js": {
-          "bytesInOutput": 48259
+          "bytesInOutput": 50460
         },
         ".open-next/server-functions/default/.next/server/app/(site)/guides/page.js": {
-          "bytesInOutput": 21013
+          "bytesInOutput": 21018
         },
         ".open-next/server-functions/default/.next/server/app/sitemap.xml/route.js": {
           "bytesInOutput": 15921
         },
         ".open-next/server-functions/default/.next/server/app/(site)/terms/page.js": {
-          "bytesInOutput": 17781
+          "bytesInOutput": 17786
         },
         ".open-next/server-functions/default/.next/server/app/api/guests/route.js": {
           "bytesInOutput": 10293
@@ -14997,17 +15099,20 @@
         ".open-next/server-functions/default/.next/server/app/api/upload/route.js": {
           "bytesInOutput": 18848
         },
+        ".open-next/server-functions/default/.next/server/app/_not-found/page.js": {
+          "bytesInOutput": 15565
+        },
         ".open-next/server-functions/default/.next/server/app/api/track/route.js": {
           "bytesInOutput": 18843
-        },
-        ".open-next/server-functions/default/.next/server/app/_not-found/page.js": {
-          "bytesInOutput": 19571
         },
         ".open-next/server-functions/default/.next/server/app/api/video/route.js": {
           "bytesInOutput": 22976
         },
         ".open-next/server-functions/default/.next/server/app/api/rsvp/route.js": {
           "bytesInOutput": 19223
+        },
+        ".open-next/server-functions/default/.next/server/app/api/geo/route.js": {
+          "bytesInOutput": 9331
         },
         ".open-next/server-functions/default/.next/server/app/i/[slug]/page.js": {
           "bytesInOutput": 52487
@@ -15055,7 +15160,7 @@
           "bytesInOutput": 473
         },
         ".open-next/server-functions/default/.next/server/app/(site)/page.js": {
-          "bytesInOutput": 35025
+          "bytesInOutput": 38023
         },
         ".open-next/server-functions/default/.next/server/pages/_error.js": {
           "bytesInOutput": 87908
@@ -15064,7 +15169,7 @@
           "bytesInOutput": 3647
         },
         ".open-next/server-functions/default/node_modules/next/dist/server/require.js": {
-          "bytesInOutput": 14309
+          "bytesInOutput": 15475
         },
         ".open-next/server-functions/default/node_modules/next/dist/lib/wait.js": {
           "bytesInOutput": 348
@@ -15175,10 +15280,10 @@
           "bytesInOutput": 5109
         },
         ".open-next/server-functions/default/index.mjs": {
-          "bytesInOutput": 73100
+          "bytesInOutput": 73168
         }
       },
-      "bytes": 6771249
+      "bytes": 6908312
     }
   }
 }
