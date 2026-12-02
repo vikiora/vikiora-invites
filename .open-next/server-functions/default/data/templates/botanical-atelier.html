@@ -1,0 +1,215 @@
+<!--
+id: botanical-atelier
+name: Botanical Editorial
+occasion: wedding
+tier: free
+description: Wax-sealed sage envelope opens to an editorial magazine cover, botanical divider and airy linen schedule.
+colors: #2e4d3a, #b79455, #f7f4ec
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>{{names|Rohan & Meera}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Jost:wght@300;400;500&family=Noto+Sans+Devanagari:wght@400;500&family=Noto+Serif+Devanagari:wght@400;600&display=swap" />
+<style>
+  :root{--bg:#f7f4ec;--sage:#2e4d3a;--sage-l:#e5ece4;--gold:#b79455;--ink:#1f3025;--muted:#647569;--paper:#fffdf9}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Jost","Noto Sans Devanagari",system-ui,sans-serif;font-size:15px;line-height:1.62;overflow-x:hidden}
+  body[data-lang="hi"] .caps{letter-spacing:0!important;text-transform:none!important}
+  body[data-lang="hi"] h1,body[data-lang="hi"] h2{line-height:1.25!important}
+
+  /* Gate: Wax-Sealed Silk Envelope */
+  .gate{position:fixed;inset:0;z-index:50;border:0;width:100%;padding:20px;cursor:pointer;background:radial-gradient(circle at 50% 10%,#436c53,#1f3829 80%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:inherit;transition:opacity .4s ease .75s}
+  .gate.is-open{opacity:0;pointer-events:none}
+  .gate.gone{display:none}
+  body[data-preview="true"] .gate,body[data-skip-gate="true"] .gate{display:none!important}
+  .env{position:relative;width:min(86vw,310px);height:205px;perspective:900px}
+  .env-card{position:absolute;inset:12px;z-index:2;background:var(--paper);color:var(--ink);border-radius:6px;border:1px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;transition:transform .7s cubic-bezier(.25,.9,.3,1) .15s}
+  .env-body{position:absolute;inset:0;z-index:3;border-radius:8px;background:linear-gradient(155deg,#3e644d,#243f2f);clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%);box-shadow:0 22px 44px rgba(0,0,0,.38)}
+  .env-flap{position:absolute;left:0;right:0;top:0;height:56%;z-index:4;background:#2a4836;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top center;transition:transform .5s ease}
+  .env-seal{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:5;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f2dfb0,var(--gold));color:#233829;font-family:"Playfair Display","Noto Serif Devanagari",serif;font-size:19px;font-weight:600;display:grid;place-items:center;transition:opacity .25s ease}
+  .gate.is-open .env-flap{transform:rotateX(-175deg);z-index:1}
+  .gate.is-open .env-seal{opacity:0}
+  .gate.is-open .env-card{transform:translateY(-58%)}
+  .tap{margin-top:24px;font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:#e7efe5}
+
+  /* Asymmetric Editorial Magazine Layout */
+  .wrap{max-width:460px;margin:0 auto;padding:22px 18px 56px}
+  .ed-hero{position:relative;border-top:2px solid var(--sage);border-bottom:1px solid var(--gold);padding:26px 0 30px;text-align:left;overflow:hidden}
+  .watermark{position:absolute;right:-8px;top:-10px;font-family:"Playfair Display",serif;font-size:120px;line-height:1;color:rgba(46,77,58,.06);pointer-events:none;user-select:none}
+  .caps{font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold);font-weight:500}
+  .dear{margin-top:10px;font-family:"Playfair Display","Noto Serif Devanagari",serif;font-style:italic;font-size:20px;color:var(--sage)}
+  .ed-hero h1{margin:12px 0 6px;font-family:"Playfair Display","Noto Serif Devanagari",serif;font-size:clamp(38px,12vw,56px);font-weight:400;line-height:1.05;color:var(--sage);overflow-wrap:anywhere}
+  .ed-hero h1 em{font-style:italic;color:var(--gold);display:inline-block;margin:0 4px}
+  .ed-parents{margin:10px 0 0;font-size:13.5px;color:var(--muted)}
+  .ed-note{margin:16px 0 0;font-size:16px;color:var(--ink);max-width:34ch}
+  .ed-meta{margin-top:22px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid rgba(46,77,58,.16)}
+  .ed-meta div strong{display:block;font-family:"Playfair Display","Noto Serif Devanagari",serif;font-size:20px;color:var(--sage)}
+  .ed-meta div span{font-size:12.5px;color:var(--muted)}
+
+  .leaf-div{display:flex;align-items:center;gap:12px;margin:34px 0 24px;color:var(--gold)}
+  .leaf-div::before,.leaf-div::after{content:"";flex:1;height:1px;background:rgba(183,148,85,.45)}
+
+  /* Countdown Row */
+  .cd-wrap{background:var(--paper);border:1px solid rgba(46,77,58,.16);border-radius:16px;padding:20px 16px;text-align:center}
+  .cd{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 16px}
+  .cd b{display:block;font-family:"Playfair Display",serif;font-size:28px;color:var(--sage);line-height:1}
+  .cd small{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+
+  /* Clean Editorial Schedule Table */
+  .sec{margin-top:38px}
+  .sec h2{font-family:"Playfair Display","Noto Serif Devanagari",serif;font-size:30px;font-weight:400;color:var(--sage);margin:4px 0 16px}
+  .sched-row{display:grid;grid-template-columns:1fr;gap:4px;padding:16px 0;border-top:1px solid rgba(46,77,58,.18)}
+  .sched-row:last-child{border-bottom:1px solid rgba(46,77,58,.18)}
+  .sched-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .sched-top h3{margin:0;font-family:"Playfair Display","Noto Serif Devanagari",serif;font-size:24px;font-weight:600;color:var(--sage);overflow-wrap:anywhere}
+  .sched-when{font-size:12.5px;color:var(--gold);font-weight:500}
+  .sched-where{font-size:13.5px;color:var(--muted)}
+  .sched-dress{font-size:12.5px;color:var(--ink);font-style:italic}
+
+  /* Photos & Video */
+  .photos{display:flex;flex-direction:column;gap:12px}
+  .photos img{width:100%;max-height:360px;object-fit:cover;border-radius:14px;display:block}
+  .vid-box{border-radius:14px;overflow:hidden;background:#000}
+  .vid-box video{display:block;width:100%;max-height:66vh}
+
+  /* Linen Venue Card */
+  .venue-card{background:var(--sage);color:#f7f4ec;border-radius:18px;padding:26px 20px;text-align:left}
+  .venue-card h3{margin:6px 0 8px;font-family:"Playfair Display","Noto Serif Devanagari",serif;font-size:28px;font-weight:400;overflow-wrap:anywhere}
+  .venue-card p{margin:0 0 18px;font-size:14px;opacity:.88;overflow-wrap:anywhere}
+  .map-btn{display:inline-block;padding:10px 20px;border-radius:999px;background:#f7f4ec;color:var(--sage);text-decoration:none;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+
+  footer{margin-top:42px;padding-top:22px;border-top:1px solid rgba(46,77,58,.18);text-align:center}
+  .closing{font-family:"Playfair Display","Noto Serif Devanagari",serif;font-style:italic;font-size:21px;color:var(--sage)}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+  <button type="button" class="gate" id="gate" aria-label="{{t.tapToOpen}}">
+    <div class="env">
+      <div class="env-card">
+        <div class="caps">{{t.youAreInvited}}</div>
+        <div style="font-family:'Playfair Display','Noto Serif Devanagari',serif;font-size:24px;color:var(--sage);margin-top:4px">{{names|Rohan & Meera}}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">{{dateShort|12 Feb 2027}}</div>
+      </div>
+      <div class="env-body"></div>
+      <div class="env-flap"></div>
+      <div class="env-seal">{{initials|R&M}}</div>
+    </div>
+    <div class="tap caps">{{t.envelopeCta}}</div>
+  </button>
+
+  <main class="wrap">
+    <section class="ed-hero">
+      <div class="watermark" aria-hidden="true">{{initials|R&M}}</div>
+      <div class="caps">{{t.together}}</div>
+      {{#if guestName}}<div class="dear">{{t.youAreInvited}}, {{guestName|Honored Guest}}</div>{{/if}}
+      <h1>{{name1|Rohan}} <em>&amp;</em> {{name2|Meera}}</h1>
+      {{#if parent1}}<div class="ed-parents">{{t.sonOf}} {{parent1}}</div>{{/if}}
+      {{#if parent2}}<div class="ed-parents">{{t.daughterOf}} {{parent2}}</div>{{/if}}
+      <p class="ed-note">{{hostLine|request the pleasure of your company at the celebration of their wedding}}</p>
+      <div class="ed-meta">
+        <div><strong>{{date|Friday, 12 February 2027}}</strong><span>{{time|8:30 PM}}</span></div>
+        <div><strong>{{venue|Raj Vilas Palace}}</strong><span>{{address|Jaipur}}</span></div>
+      </div>
+    </section>
+
+    <div class="leaf-div" aria-hidden="true">🌿</div>
+
+    <section class="cd-wrap">
+      <div class="caps">{{t.countdownTitle}}</div>
+      <div class="cd" data-datetime="{{dateTimeIso}}">
+        <div><b data-cd="d">--</b><small class="caps">{{t.days}}</small></div>
+        <div><b data-cd="h">--</b><small class="caps">{{t.hrs}}</small></div>
+        <div><b data-cd="m">--</b><small class="caps">{{t.min}}</small></div>
+        <div><b data-cd="s">--</b><small class="caps">{{t.sec}}</small></div>
+      </div>
+      <div data-slot="calendar"></div>
+    </section>
+
+    {{#if events}}
+    <section class="sec">
+      <div class="caps">{{t.celebrations}}</div>
+      <h2>{{t.celebrations}}</h2>
+      {{#each events}}
+      <article class="sched-row" data-event-card="true">
+        <div class="sched-top">
+          <h3>{{name}}</h3>
+          {{#if when}}<span class="sched-when">{{when}}</span>{{/if}}
+        </div>
+        {{#if where}}<div class="sched-where">{{where}}</div>{{/if}}
+        {{#if dressCode}}<div class="sched-dress">{{t.dressCode}}: {{dressCode}}</div>{{/if}}
+      </article>
+      {{/each}}
+    </section>
+    {{/if}}
+
+    {{#if photos}}
+    <section class="sec">
+      <div class="caps">{{t.moments}}</div>
+      <h2>{{t.moments}}</h2>
+      <div class="photos">
+        {{#each photos}}
+        <img src="{{small}}" srcset="{{small}} 800w, {{full}} 1600w" sizes="92vw" alt="" loading="lazy" />
+        {{/each}}
+      </div>
+    </section>
+    {{/if}}
+
+    {{#if video}}
+    <section class="sec">
+      <div class="caps">{{t.video}}</div>
+      <div class="vid-box"><video src="{{video}}" controls playsinline preload="metadata"></video></div>
+    </section>
+    {{/if}}
+
+    <section class="sec">
+      <div class="venue-card">
+        <div class="caps" style="color:#e5d2a0">{{t.location}}</div>
+        <h3>{{venue|Raj Vilas Palace}}</h3>
+        <p>{{address|Amer Road, Jaipur, Rajasthan}}</p>
+        {{#if mapLink}}<a class="map-btn caps" href="{{mapLink}}" target="_blank" rel="noopener noreferrer">{{t.getDirections}}</a>{{/if}}
+      </div>
+    </section>
+
+    <section class="sec"><div data-slot="rsvp"></div></section>
+
+    <footer>
+      <div class="closing">{{closingLine|With love, the Kapoor and Iyer families}}</div>
+      {{#if hashtag}}<div style="font-size:12px;color:var(--muted);margin-top:6px">{{hashtag}}</div>{{/if}}
+      <div data-slot="ad"></div>
+    </footer>
+  </main>
+
+  <script>
+    (function(){
+      var g=document.getElementById('gate');
+      var rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(g&&!document.body.dataset.preview&&!document.body.dataset.skipGate){
+        document.body.style.overflow='hidden';
+        g.addEventListener('click',function(){
+          document.body.style.overflow='';
+          if(rm){g.classList.add('gone');return;}
+          g.classList.add('is-open');
+          setTimeout(function(){g.classList.add('gone');},1050);
+        });
+      }
+      var cd=document.querySelector('[data-datetime]');
+      if(cd&&cd.dataset.datetime){
+        var target=new Date(cd.dataset.datetime).getTime();
+        var tick=function(){
+          var s=Math.max(0,Math.floor((target-Date.now())/1000));
+          var d=Math.floor(s/86400);s%=86400;var h=Math.floor(s/3600);s%=3600;var m=Math.floor(s/60);s%=60;
+          var set=function(k,v){var el=cd.querySelector('[data-cd="'+k+'"]');if(el)el.textContent=String(v).padStart(2,'0');};
+          set('d',d);set('h',h);set('m',m);set('s',s);
+        };
+        tick();setInterval(tick,1000);
+      }
+    })();
+  </script>
+</body>
+</html>

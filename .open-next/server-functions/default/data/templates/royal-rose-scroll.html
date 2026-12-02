@@ -1,0 +1,470 @@
+<!--
+id: royal-rose-scroll
+name: Royal Rose Scroll
+occasion: wedding
+tier: free
+description: Blush pink, maroon and gold sealed card with pull-to-reveal date scroll, falling petals and swipeable festivity cards.
+colors: #7d1f3d, #b88a3c, #fbeaee
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>{{names|Aarav & Ananya}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&family=Noto+Sans+Devanagari:wght@300;400;500;600&family=Noto+Serif+Devanagari:wght@400;500;600&display=swap" />
+<style>
+/* Layout: one phone-width column. Sealed gate -> arch card -> pull-to-reveal date scroll
+   -> swipeable festivity cards -> photos/video -> route map -> RSVP slot. */
+:root{
+  --bg:#fbeaee;
+  --bg2:#f6d7df;
+  --paper:#fff7f5;
+  --ink:#4b1527;
+  --muted:#8d6372;
+  --rose:#b43a5c;
+  --maroon:#7d1f3d;
+  --gold:#b88a3c;
+  --gold-soft:#e4c98f;
+  --display:"Cormorant Garamond","Noto Serif Devanagari",Georgia,serif;
+  --body:"Jost","Noto Sans Devanagari","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--body);
+  font-weight:300;
+  font-size:15px;
+  line-height:1.55;
+  padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));
+  background-image:
+    radial-gradient(60% 40% at 15% 0%,#fff 0%,transparent 70%),
+    radial-gradient(70% 45% at 100% 30%,var(--bg2) 0%,transparent 70%),
+    radial-gradient(80% 40% at 0% 80%,var(--bg2) 0%,transparent 70%);
+  background-attachment:fixed;
+  overflow-x:hidden;
+}
+body.locked{overflow:hidden}
+body[data-lang="hi"] .eyebrow,body[data-lang="hi"] .gate-hint,body[data-lang="hi"] .gate-tap,
+body[data-lang="hi"] .arch .of,body[data-lang="hi"] .paper-in .dow,body[data-lang="hi"] .paper-in .yr,
+body[data-lang="hi"] .count span,body[data-lang="hi"] .btn,body[data-lang="hi"] .fcard .when,
+body[data-lang="hi"] .fcard .dress small,body[data-lang="hi"] .swipe{letter-spacing:0!important;text-transform:none!important}
+body[data-lang="hi"] h2,body[data-lang="hi"] .arch .name,body[data-lang="hi"] .fcard h3,
+body[data-lang="hi"] .gate-names,body[data-lang="hi"] .venue{line-height:1.22!important;font-style:normal!important}
+
+.wrap{max-width:480px;margin:0 auto;padding-block:8px 56px;display:flex;flex-direction:column;gap:64px;position:relative;z-index:1}
+.eyebrow{font-size:10.5px;letter-spacing:.32em;text-transform:uppercase;color:var(--muted);font-weight:400}
+h2{font-family:var(--display);font-weight:500;font-size:34px;line-height:1.1;margin:6px 0 0;text-wrap:balance}
+.center{text-align:center}
+#petals{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+body[data-preview="true"] #petals{display:none}
+
+/* Gate */
+.gate{
+  position:fixed;inset:0;z-index:50;border:0;width:100%;cursor:pointer;font:inherit;color:var(--paper);
+  display:flex;align-items:center;justify-content:center;
+  padding:calc(24px + env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));
+  background:
+    radial-gradient(circle at 30% 20%,#9c3a58 0%,transparent 55%),
+    radial-gradient(circle at 80% 90%,#5e1230 0%,transparent 60%),
+    #7d1f3d;
+  transition:transform 1.05s cubic-bezier(.7,0,.2,1),opacity .85s ease;
+}
+.gate.is-open{transform:translateY(-100%);opacity:0;pointer-events:none}
+.gate.gone{display:none}
+body[data-preview="true"] .gate,body[data-skip-gate="true"] .gate{display:none!important}
+.gate-card{
+  position:relative;width:min(78vw,320px);max-height:74vh;aspect-ratio:3/5;border-radius:6px;
+  background:linear-gradient(160deg,#c88aa0,#a65a78 60%,#8c4363);
+  box-shadow:0 30px 60px rgba(30,0,12,.45),inset 0 0 0 1px rgba(255,255,255,.18),inset 0 0 0 10px rgba(255,255,255,.04);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:hidden;
+}
+.gate-card::before{content:"";position:absolute;inset:14px;border:1px solid rgba(255,235,205,.45);border-radius:3px}
+.gate-card::after{content:"";position:absolute;left:0;right:0;top:50%;height:46px;transform:translateY(-50%);
+  background:linear-gradient(#e9d3a3,#cfa95e);opacity:.92;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.seal{position:relative;z-index:2;width:90px;height:90px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#f3dfae,#c39a4c 60%,#9d7433);
+  display:grid;place-items:center;font-family:var(--display);font-size:28px;color:#5b1830;font-weight:600;
+  box-shadow:0 8px 20px rgba(0,0,0,.35),inset 0 0 0 4px rgba(255,255,255,.25);animation:pulse 2.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.06)}}
+.gate-names{position:absolute;bottom:28px;left:16px;right:16px;text-align:center;z-index:2;font-family:var(--display);font-size:clamp(20px,6vw,24px);font-style:italic;overflow-wrap:anywhere}
+.gate-hint{position:absolute;top:28px;left:16px;right:16px;text-align:center;z-index:2;font-size:10px;letter-spacing:.34em;text-transform:uppercase;color:#ffe9c9}
+.gate-tap{position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));text-align:center;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#f3d9de;opacity:.85}
+
+/* Names arch */
+.arch{
+  position:relative;margin:20px auto 0;width:100%;
+  border-radius:999px 999px 18px 18px;
+  padding:56px 20px 38px;text-align:center;
+  background:linear-gradient(180deg,rgba(255,255,255,.85),var(--paper));
+  box-shadow:0 0 0 1px var(--gold-soft),0 0 0 8px var(--paper),0 0 0 9px var(--gold-soft),0 24px 50px rgba(125,31,61,.12);
+}
+.monogram{width:54px;height:54px;margin:0 auto 16px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center;font-family:var(--display);color:var(--gold);font-size:20px}
+.dear{font-family:var(--display);font-style:italic;font-size:21px;color:var(--rose);margin-bottom:10px;overflow-wrap:anywhere}
+.arch h1.name,.arch .name{font-family:var(--display);font-weight:500;font-size:clamp(38px,13vw,62px);line-height:1.05;margin:8px 0 4px;color:var(--ink);overflow-wrap:anywhere}
+.arch .amp{font-family:var(--display);font-style:italic;color:var(--gold);font-size:28px;line-height:1}
+.arch .of{font-size:10px;letter-spacing:.28em;text-transform:uppercase;color:var(--muted);margin-top:12px}
+.arch .parents{font-family:var(--display);font-size:17px;color:var(--ink);margin:2px 0 0;overflow-wrap:anywhere}
+.arch .invite{margin:24px auto 0;max-width:26ch;font-family:var(--display);font-style:italic;font-size:19px;color:var(--maroon)}
+
+/* Scroll reveal */
+.scrollbox{display:flex;flex-direction:column;align-items:center;gap:10px}
+.scroll{width:min(86%,320px);display:flex;flex-direction:column;align-items:center}
+.rod{width:calc(100% + 28px);height:14px;border-radius:7px;background:linear-gradient(#f3dfae,#b88a3c 55%,#8e6623);box-shadow:0 4px 8px rgba(80,40,0,.25);position:relative;z-index:2;flex:none}
+.rod::before,.rod::after{content:"";position:absolute;top:-2px;width:10px;height:18px;border-radius:5px;background:linear-gradient(#f3dfae,#a57a2e)}
+.rod::before{left:-5px}.rod::after{right:-5px}
+.paper{width:100%;height:0;overflow:hidden;background:var(--paper);box-shadow:inset 0 0 0 1px var(--gold-soft);flex:none}
+.paper-in{height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;padding:0 16px}
+.paper-in .dow{font-size:11px;letter-spacing:.4em;text-transform:uppercase;color:var(--muted)}
+.paper-in .day{font-family:var(--display);font-size:100px;line-height:.95;font-weight:500;color:var(--maroon)}
+.paper-in .mon{font-family:var(--display);font-style:italic;font-size:30px;line-height:1.1}
+.paper-in .yr{letter-spacing:.5em;font-size:12px;color:var(--gold);margin-top:6px}
+.paper-in .at{margin-top:14px;font-size:12px;color:var(--muted);max-width:24ch}
+.handle{touch-action:none;cursor:grab;display:flex;flex-direction:column;align-items:center;width:calc(100% + 28px);outline-offset:6px;user-select:none}
+.handle:active{cursor:grabbing}
+.handle.nudge .tassel{animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(10px)}}
+.tassel{display:flex;flex-direction:column;align-items:center}
+.tassel i{display:block;width:1.5px;height:26px;background:var(--gold)}
+.tassel b{display:block;width:12px;height:34px;border-radius:6px 6px 14px 14px;background:linear-gradient(var(--rose),var(--maroon))}
+.pull-hint{font-family:var(--display);font-size:23px;font-style:italic;color:var(--maroon);margin-top:6px;min-height:32px}
+.count{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.count div{min-width:60px;padding:10px 6px 8px;border-radius:10px;background:rgba(255,255,255,.72);box-shadow:0 0 0 1px var(--gold-soft);text-align:center}
+.count strong{display:block;font-family:var(--display);font-size:28px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;color:var(--maroon)}
+.count span{font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:400;color:var(--maroon);text-decoration:none;
+  padding:12px 20px;border-radius:999px;border:1px solid var(--gold);background:rgba(255,255,255,.65);cursor:pointer;transition:background .2s,color .2s}
+.btn:hover{background:var(--maroon);color:var(--paper);border-color:var(--maroon)}
+.btn.solid{background:var(--maroon);color:var(--paper);border-color:var(--maroon)}
+.btn.solid:hover{background:var(--rose);border-color:var(--rose)}
+
+/* Festivities */
+.rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-top:20px;
+  margin-inline:-16px;padding:18px calc(50% - 130px) 22px;-webkit-overflow-scrolling:touch}
+.rail::-webkit-scrollbar{display:none}
+.fcard{flex:none;width:260px;min-height:320px;scroll-snap-align:center;border-radius:22px;padding:28px 22px 22px;color:#fff;
+  background:linear-gradient(160deg,#cf4d72,#7a1c3b);box-shadow:0 18px 34px rgba(125,31,61,.3);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;
+  transition:transform .25s ease,opacity .25s ease;position:relative;overflow:hidden}
+.fcard:nth-child(5n+1){background:linear-gradient(160deg,#fbe27a,#f1a93a);color:#4a2a00}
+.fcard:nth-child(5n+2){background:linear-gradient(160deg,#a9d8a5,#4f9a63);color:#0f3318}
+.fcard:nth-child(5n+3){background:linear-gradient(160deg,#b68be3,#5d3b9e);color:#fff}
+.fcard:nth-child(5n+4){background:linear-gradient(160deg,#cf4d72,#7a1c3b);color:#fff}
+.fcard:nth-child(5n+5){background:linear-gradient(160deg,#e4b3b9,#b06b7e);color:#3d0f22}
+.fcard::before{content:"";position:absolute;inset:8px;border-radius:16px;border:1px solid currentColor;opacity:.28;pointer-events:none}
+.fcard svg{width:54px;height:54px;margin-bottom:4px}
+.fcard .when{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;opacity:.88}
+.fcard h3{font-family:var(--display);font-weight:500;font-size:32px;line-height:1.08;margin:4px 0 0;overflow-wrap:anywhere}
+.fcard .where{font-size:12.5px;opacity:.92;max-width:22ch;overflow-wrap:anywhere}
+.fcard .dress{margin-top:auto;padding:9px 14px;border-radius:12px;background:rgba(255,255,255,.22);text-align:left;font-size:12px;width:100%}
+.fcard .dress small{display:block;font-size:9px;letter-spacing:.2em;text-transform:uppercase;opacity:.85}
+.dots{display:flex;gap:7px;justify-content:center}
+.dots button{width:7px;height:7px;padding:0;border-radius:50%;border:0;background:var(--gold-soft);cursor:pointer;transition:width .25s,background .25s}
+.dots button.on{width:22px;border-radius:4px;background:var(--maroon)}
+.swipe{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--muted);margin-top:12px}
+
+/* Photos & Video */
+.photos{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:18px;margin-inline:-16px;padding:0 16px 8px;scrollbar-width:none}
+.photos::-webkit-scrollbar{display:none}
+.photos img{flex:none;height:280px;width:auto;max-width:82vw;object-fit:cover;border-radius:16px;scroll-snap-align:center;box-shadow:0 0 0 1px var(--gold-soft),0 10px 24px rgba(125,31,61,.14)}
+.vid-box{margin-top:18px;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--gold-soft),0 14px 28px rgba(125,31,61,.16);background:#000}
+.vid-box video{display:block;width:100%;max-height:68vh}
+
+/* Map */
+.map{margin-top:20px;border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px var(--gold-soft),0 16px 30px rgba(125,31,61,.1);background:#f4e2e6}
+.map svg{display:block;width:100%;height:auto}
+.venue{font-family:var(--display);font-size:30px;font-weight:500;margin:18px 0 0;overflow-wrap:anywhere}
+.addr{color:var(--muted);max-width:32ch;margin:4px auto 0;font-size:13.5px;overflow-wrap:anywhere}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+
+.sign{font-family:var(--display);font-style:italic;font-size:22px;color:var(--maroon)}
+.foot{font-size:11px;color:var(--muted);margin-top:8px}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<canvas id="petals" aria-hidden="true"></canvas>
+
+<button class="gate" id="gate" type="button" aria-label="{{t.tapToOpen}}">
+  <div class="gate-card">
+    <div class="gate-hint">{{t.youAreInvited}}</div>
+    <div class="seal">{{initials|A&A}}</div>
+    <div class="gate-names">{{names|Aarav & Ananya}}</div>
+  </div>
+  <div class="gate-tap">{{t.tapToOpen}}</div>
+</button>
+
+<main class="wrap" id="app">
+  <section class="arch" aria-label="{{names|Aarav & Ananya}}">
+    <div class="monogram">{{initials|A&A}}</div>
+    {{#if guestName}}<div class="dear">{{t.youAreInvited}}, {{guestName|Honored Guest}}</div>{{/if}}
+    <div class="eyebrow">{{t.together}}</div>
+    <h1 class="name">{{name1|Aarav}}</h1>
+    {{#if parent1}}
+    <div class="of">{{t.sonOf}}</div>
+    <p class="parents">{{parent1}}</p>
+    {{/if}}
+    <div class="amp">&amp;</div>
+    <div class="name">{{name2|Ananya}}</div>
+    {{#if parent2}}
+    <div class="of">{{t.daughterOf}}</div>
+    <p class="parents">{{parent2}}</p>
+    {{/if}}
+    <p class="invite">{{hostLine|request the pleasure of your company at the celebration of their wedding}}</p>
+  </section>
+
+  <section class="scrollbox center" aria-label="{{t.saveTheDate}}">
+    <div class="eyebrow">{{t.saveTheDate}}</div>
+    <div class="scroll">
+      <div class="rod"></div>
+      <div class="paper" id="paper">
+        <div class="paper-in" id="paperIn" data-datetime="{{dateTimeIso}}" data-venue="{{venue|Raj Vilas Palace}}" data-lang="{{lang|en}}" data-date-full="{{date|Friday, 12 February 2027}}" data-time="{{time|8:30 PM}}">
+          <div class="dow" data-part="dow">Friday</div>
+          <div class="day" data-part="day">12</div>
+          <div class="mon" data-part="mon">February</div>
+          <div class="yr" data-part="yr">2027</div>
+          <div class="at">{{time|8:30 PM}} · {{venue|Raj Vilas Palace}}</div>
+        </div>
+      </div>
+      <div class="handle nudge" id="handle" role="button" tabindex="0" aria-label="{{t.pullToReveal}}">
+        <div class="rod"></div>
+        <div class="tassel"><i></i><b></b></div>
+      </div>
+    </div>
+    <div class="pull-hint" id="pullHint" data-pull="{{t.pullToReveal}}" data-seen="{{date|Friday, 12 February 2027}}">{{t.pullToReveal}}</div>
+    <div class="count" id="count" data-days="{{t.days}}" data-hrs="{{t.hrs}}" data-min="{{t.min}}" data-sec="{{t.sec}}" data-begun="{{t.begun}}" aria-live="off"></div>
+    <div data-slot="calendar"></div>
+  </section>
+
+  {{#if events}}
+  <section class="center" aria-label="{{t.celebrations}}">
+    <div class="eyebrow">{{t.celebrations}}</div>
+    <h2>{{t.celebrations}}</h2>
+    <div class="rail" id="rail" tabindex="0">
+      {{#each events}}
+      <article class="fcard" data-event-card="true">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M32 12c6 8 6 20 0 30-6-10-6-22 0-30Z"/><path d="M32 42C22 40 14 32 12 22c10 0 18 6 20 20Z"/><path d="M32 42c10-2 18-10 20-20-10 0-18 6-20 20Z"/>
+          <path d="M32 48c-8-2-14-6-18-12 8-2 14 2 18 12Z" opacity=".6"/><path d="M32 48c8-2 14-6 18-12-8-2-14 2-18 12Z" opacity=".6"/><path d="M20 54h24" opacity=".6"/>
+        </svg>
+        {{#if when}}<div class="when">{{when}}</div>{{/if}}
+        <h3>{{name}}</h3>
+        {{#if where}}<div class="where">{{where}}</div>{{/if}}
+        {{#if dressCode}}<div class="dress"><small>{{t.dressCode}}</small>{{dressCode}}</div>{{/if}}
+      </article>
+      {{/each}}
+    </div>
+    <div class="dots" id="dots"></div>
+    <div class="swipe">&lsaquo; {{t.swipe}} &rsaquo;</div>
+  </section>
+  {{/if}}
+
+  {{#if photos}}
+  <section class="center" aria-label="{{t.moments}}">
+    <div class="eyebrow">{{t.moments}}</div>
+    <h2>{{t.moments}}</h2>
+    <div class="photos">
+      {{#each photos}}
+      <img src="{{small}}" srcset="{{small}} 800w, {{full}} 1600w" sizes="82vw" alt="" loading="lazy" />
+      {{/each}}
+    </div>
+  </section>
+  {{/if}}
+
+  {{#if video}}
+  <section class="center" aria-label="{{t.video}}">
+    <div class="eyebrow">{{t.video}}</div>
+    <div class="vid-box"><video src="{{video}}" controls playsinline preload="metadata"></video></div>
+  </section>
+  {{/if}}
+
+  <section class="center" aria-label="{{t.location}}">
+    <div class="eyebrow">{{t.location}}</div>
+    <h2>{{t.howToReach}}</h2>
+    <div class="map">
+      <svg viewBox="0 0 400 260" role="img" aria-label="{{venue|Raj Vilas Palace}}">
+        <rect width="400" height="260" fill="#f4e2e6"/>
+        <path d="M-10 190 C80 150 150 210 230 170 S360 120 410 140 L410 270 L-10 270Z" fill="#e7cfd6"/>
+        <path d="M-10 60 C70 90 120 30 200 50 S330 90 410 40" stroke="#fff" stroke-width="14" fill="none" opacity=".8"/>
+        <path d="M60 -10 C80 70 40 150 90 270" stroke="#fff" stroke-width="10" fill="none" opacity=".8"/>
+        <path d="M250 -10 C240 80 300 120 270 270" stroke="#fff" stroke-width="8" fill="none" opacity=".7"/>
+        <circle cx="300" cy="150" r="46" fill="#dfeadb" opacity=".85"/>
+        <path d="M52 214 C110 190 120 120 180 128 S250 190 318 104" stroke="#7d1f3d" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round" fill="none"/>
+        <circle cx="52" cy="214" r="7" fill="#fff" stroke="#7d1f3d" stroke-width="3"/>
+        <g transform="translate(318 104)">
+          <circle r="16" fill="#b43a5c" opacity=".2"><animate attributeName="r" values="10;24;10" dur="2.4s" repeatCount="indefinite"/></circle>
+          <path d="M0 -26 C-12 -26 -18 -17 -18 -9 C-18 4 0 18 0 18 C0 18 18 4 18 -9 C18 -17 12 -26 0 -26Z" fill="#b43a5c"/>
+          <circle cy="-9" r="6" fill="#fff"/>
+        </g>
+        <text x="318" y="66" text-anchor="middle" font-family="Cormorant Garamond,serif" font-size="16" font-style="italic" fill="#4b1527">{{venue|Raj Vilas Palace}}</text>
+      </svg>
+    </div>
+    <p class="venue" id="venueName">{{venue|Raj Vilas Palace}}</p>
+    <p class="addr" id="venueAddr">{{address|Amer Road, Jaipur, Rajasthan 302002}}</p>
+    <div class="actions">
+      {{#if mapLink}}<a class="btn solid" href="{{mapLink}}" target="_blank" rel="noopener noreferrer">{{t.getDirections}}</a>{{/if}}
+      <button class="btn" id="copyAddr" type="button" data-copy="{{t.copyAddress}}" data-copied="{{t.copied}}">{{t.copyAddress}}</button>
+    </div>
+  </section>
+
+  <section aria-label="{{t.rsvpTitle}}"><div data-slot="rsvp"></div></section>
+
+  <footer class="center">
+    <div class="sign">{{closingLine|With love, the Sharma & Mehta families}}</div>
+    {{#if hashtag}}<div class="foot">{{hashtag}}</div>{{/if}}
+    <div data-slot="ad"></div>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s);};
+  var clamp=function(v,a,b){return Math.min(b,Math.max(a,v));};
+  var still=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var isPreview=!!document.body.dataset.preview;
+  var skipGate=isPreview||!!document.body.dataset.skipGate;
+
+  /* Gate */
+  var burst=0;
+  var gate=$("#gate");
+  if(gate&&!skipGate){
+    document.body.classList.add("locked");
+    gate.addEventListener("click",function(){
+      document.body.classList.remove("locked");
+      if(still){gate.classList.add("gone");return;}
+      burst=90;
+      gate.classList.add("is-open");
+      setTimeout(function(){gate.classList.add("gone");},1100);
+    });
+  }
+
+  /* Populate date parts on scroll */
+  var paperIn=$("#paperIn");
+  var iso=paperIn&&paperIn.dataset.datetime?paperIn.dataset.datetime:"2027-02-12T20:30:00+05:30";
+  var start=new Date(iso);
+  if(isNaN(start.getTime())) start=new Date("2027-02-12T20:30:00+05:30");
+  var loc=document.body.dataset.lang==="hi"?"hi-IN":"en-IN";
+  var fmt=function(o){return new Intl.DateTimeFormat(loc,Object.assign({timeZone:"Asia/Kolkata"},o)).format(start);};
+  if(paperIn){
+    var setPart=function(k,v){var el=paperIn.querySelector('[data-part="'+k+'"]');if(el)el.textContent=v;};
+    setPart("dow",fmt({weekday:"long"}));
+    setPart("day",fmt({day:"numeric"}));
+    setPart("mon",fmt({month:"long"}));
+    setPart("yr",fmt({year:"numeric"}));
+  }
+
+  /* Pull-to-reveal Date Scroll */
+  var paper=$("#paper"), handle=$("#handle"), hint=$("#pullHint"), MAXH=300;
+  var openness=0, drag=null, moved=false;
+  function setOpen(v,smooth){
+    openness=clamp(v,0,1);
+    if(paper){
+      paper.style.transition=smooth&&!still?"height .6s cubic-bezier(.3,.8,.3,1)":"none";
+      paper.style.height=openness*MAXH+"px";
+    }
+    if(handle) handle.classList.toggle("nudge",openness<0.02);
+    if(hint) hint.textContent=openness>0.9?(hint.dataset.seen||""):(hint.dataset.pull||"");
+  }
+  if(handle){
+    handle.addEventListener("pointerdown",function(e){drag={y:e.clientY,o:openness};moved=false;handle.setPointerCapture(e.pointerId);});
+    handle.addEventListener("pointermove",function(e){if(!drag)return;var dy=e.clientY-drag.y;if(Math.abs(dy)>4)moved=true;setOpen(drag.o+dy/MAXH,false);});
+    var endDrag=function(){if(!drag)return;if(!moved)setOpen(openness>.5?0:1,true);else setOpen(openness>.35?1:0,true);drag=null;};
+    handle.addEventListener("pointerup",endDrag);
+    handle.addEventListener("pointercancel",endDrag);
+    handle.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();setOpen(openness>.5?0:1,true);}});
+  }
+  if(still||isPreview){ setOpen(1,false); }
+  else if(typeof IntersectionObserver!=="undefined"&&$(".scrollbox")){
+    new IntersectionObserver(function(en,ob){
+      if(en[0].isIntersecting&&openness===0&&!drag){
+        setTimeout(function(){if(openness===0&&!drag)setOpen(1,true);},1200);
+        ob.disconnect();
+      }
+    },{threshold:.85}).observe($(".scrollbox"));
+  }
+
+  /* Countdown */
+  var countEl=$("#count");
+  function tick(){
+    if(!countEl)return;
+    var s=Math.floor((start.getTime()-Date.now())/1000);
+    if(s<=0){countEl.innerHTML='<div style="min-width:0;padding:10px 22px"><strong style="font-size:20px">'+(countEl.dataset.begun||"")+'</strong></div>';return;}
+    var d=Math.floor(s/86400);s%=86400;var h=Math.floor(s/3600);s%=3600;var m=Math.floor(s/60);s%=60;
+    var pairs=[[countEl.dataset.days||"Days",d],[countEl.dataset.hrs||"Hrs",h],[countEl.dataset.min||"Min",m],[countEl.dataset.sec||"Sec",s]];
+    countEl.innerHTML=pairs.map(function(p){return '<div><strong>'+String(p[1]).padStart(2,"0")+'</strong><span>'+p[0]+'</span></div>';}).join("");
+  }
+  tick();setInterval(tick,1000);
+
+  /* Festivities rail */
+  var rail=$("#rail"), dots=$("#dots");
+  if(rail&&dots){
+    var cards=Array.prototype.slice.call(rail.children);
+    dots.innerHTML=cards.map(function(_,i){return '<button type="button" aria-label="Event '+(i+1)+'"></button>';}).join("");
+    var dotEls=Array.prototype.slice.call(dots.children);
+    function railUpdate(){
+      var mid=rail.scrollLeft+rail.clientWidth/2, best=0, bd=1e9;
+      cards.forEach(function(c,i){
+        var d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);
+        if(d<bd){bd=d;best=i;}
+        var k=clamp(d/260,0,1);
+        c.style.transform="scale("+(1-k*.09).toFixed(3)+")";
+        c.style.opacity=(1-k*.35).toFixed(2);
+      });
+      dotEls.forEach(function(b,i){b.classList.toggle("on",i===best);});
+    }
+    rail.addEventListener("scroll",function(){requestAnimationFrame(railUpdate);},{passive:true});
+    dotEls.forEach(function(b,i){b.addEventListener("click",function(){rail.scrollTo({left:cards[i].offsetLeft-(rail.clientWidth-cards[i].offsetWidth)/2,behavior:still?"auto":"smooth"});});});
+    railUpdate();window.addEventListener("resize",railUpdate);
+  }
+
+  /* Copy address */
+  var copyBtn=$("#copyAddr");
+  if(copyBtn){
+    copyBtn.addEventListener("click",function(){
+      var text=($("#venueName")?.textContent||"")+", "+($("#venueAddr")?.textContent||"");
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(function(){
+          copyBtn.textContent=copyBtn.dataset.copied||"Copied";
+          setTimeout(function(){copyBtn.textContent=copyBtn.dataset.copy||"Copy address";},1800);
+        }).catch(function(){});
+      }
+    });
+  }
+
+  /* Falling petals */
+  var cv=$("#petals");
+  if(cv&&!still&&!isPreview){
+    var ctx=cv.getContext("2d");
+    var cols=["#f4a9bb","#f7c6d2","#e98aa3","#fbd9e0","#e2b66a"];
+    var W=0,H=0,petals=[];
+    var resize=function(){var r=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0);};
+    resize();window.addEventListener("resize",resize);
+    var mk=function(top){return {x:Math.random()*W,y:top?-20:Math.random()*H,s:4+Math.random()*6,vy:.5+Math.random()*1.1,ph:Math.random()*6.28,sw:.4+Math.random()*.9,rot:Math.random()*6.28,vr:(Math.random()-.5)*.04,c:cols[(Math.random()*cols.length)|0]};};
+    petals=Array.from({length:24},function(){return mk(false);});
+    function frame(){
+      ctx.clearRect(0,0,W,H);
+      if(burst>0&&petals.length<110){for(var j=0;j<3;j++)petals.push(mk(true));burst-=3;}
+      for(var i=petals.length-1;i>=0;i--){
+        var p=petals[i];
+        p.y+=p.vy;p.ph+=.02;p.x+=Math.sin(p.ph)*p.sw;p.rot+=p.vr;
+        if(p.y>H+20){if(petals.length>24){petals.splice(i,1);continue;}Object.assign(p,mk(true));}
+        ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.c;ctx.globalAlpha=.8;
+        ctx.beginPath();ctx.ellipse(0,0,p.s,p.s*.55,0,0,6.283);ctx.fill();ctx.restore();
+      }
+      requestAnimationFrame(frame);
+    }
+    frame();
+  }
+})();
+</script>
+</body>
+</html>
