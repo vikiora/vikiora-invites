@@ -7,21 +7,17 @@ type Props = {
   nextPath: string;
   initialError?: string;
   googleEnabled: boolean;
-  appleEnabled: boolean;
 };
 
 const ERROR_TEXT: Record<string, string> = {
   google_not_configured:
     'Google Sign-In is not configured on this server yet. Please sign in or create an account with your Email or Mobile Number & Password below.',
-  apple_not_configured:
-    'Apple Sign-In is not configured on this server yet. Please sign in or create an account with your Email or Mobile Number & Password below.',
   oauth_state_mismatch: 'Sign-in session expired. Please try again.',
   google_failed: 'Could not complete Google Sign-In. Please try again or use Email / Mobile login below.',
-  apple_failed: 'Could not complete Apple Sign-In. Please try again or use Email / Mobile login below.',
-  oauth_failed: 'Social sign-in failed. Please use Email or Mobile Number & Password below.',
+  oauth_failed: 'Google sign-in failed. Please use Email or Mobile Number & Password below.',
 };
 
-export default function AuthForm({ nextPath, initialError, googleEnabled, appleEnabled }: Props) {
+export default function AuthForm({ nextPath, initialError, googleEnabled }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [regChannel, setRegChannel] = useState<'email' | 'mobile'>('email');
@@ -97,12 +93,13 @@ export default function AuthForm({ nextPath, initialError, googleEnabled, appleE
           Previewing templates is always free without an account. Sign in once to save your invitation, organize photos, and track RSVPs — payment is only needed if you choose to upgrade later.
         </p>
 
-        {/* Social Login Buttons */}
-        <div className="auth-social">
+        {/* Google Sign-In */}
+        <div className="auth-social" style={{ gridTemplateColumns: '1fr' }}>
           <a
             className="btn auth-social-btn"
+            style={{ width: '100%', justifyContent: 'center' }}
             href={`/api/auth/oauth/google${nextQuery}`}
-            title={googleEnabled ? 'Sign in with Google' : 'Google OAuth (configure GOOGLE_CLIENT_ID to activate)'}
+            title={googleEnabled ? 'Continue with Google' : 'Google OAuth (configure GOOGLE_CLIENT_ID to activate)'}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.57-5.12 3.57-8.59z"/>
@@ -111,16 +108,6 @@ export default function AuthForm({ nextPath, initialError, googleEnabled, appleE
               <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.3 0 3.24 2.7 1.27 6.64l3.98 3.08c.95-2.85 3.61-4.97 6.75-4.97z"/>
             </svg>
             <span>Continue with Google</span>
-          </a>
-          <a
-            className="btn auth-social-btn"
-            href={`/api/auth/oauth/apple${nextQuery}`}
-            title={appleEnabled ? 'Sign in with Apple' : 'Apple OAuth (configure APPLE_CLIENT_ID to activate)'}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M16.37 1.64c0 1.14-.42 2.21-1.26 3.07-.9.94-2.06 1.48-3.19 1.39-.05-.13-.07-.29-.07-.45 0-1.09.47-2.24 1.32-3.05.43-.42.98-.77 1.62-.98.64-.22 1.25-.33 1.53-.35.03.13.05.25.05.37zm3.45 15.86c-.34.78-.75 1.5-1.22 2.17-.64.91-1.17 1.54-1.58 1.89-.63.58-1.31.88-2.03.9-.52 0-1.15-.15-1.88-.45-.73-.3-1.4-.45-2.02-.45-.65 0-1.34.15-2.08.45-.74.3-1.33.46-1.78.47-.7.03-1.39-.28-2.07-.93-.44-.39-.99-1.05-1.64-1.97-.7-.99-1.28-2.14-1.73-3.44-.48-1.4-.72-2.76-.72-4.07 0-1.51.38-2.81 1.13-3.91.59-.86 1.38-1.54 2.36-2.04.98-.5 2.04-.76 3.18-.78.62 0 1.44.19 2.46.57 1.02.38 1.68.57 1.97.57.22 0 .95-.22 2.18-.67 1.17-.42 2.15-.59 2.96-.52 2.19.18 3.84 1.04 4.94 2.59-1.96 1.19-2.93 2.86-2.91 4.99.02 1.66.62 3.04 1.8 4.14.54.51 1.16.91 1.87 1.19-.15.44-.31.86-.49 1.29z"/>
-            </svg>
-            <span>Continue with Apple</span>
           </a>
         </div>
 

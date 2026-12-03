@@ -19,7 +19,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     JSON.stringify({ n: crypto.randomBytes(12).toString('hex'), next }),
     'utf8',
   ).toString('base64url');
-  const stateCookie = `vk_oauth_state=${statePayload}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`;
+  const secureFlag = base.startsWith('https://') ? '; Secure' : '';
+  const stateCookie = `vk_oauth_state=${statePayload}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`;
 
   if (provider === 'google') {
     const clientId = process.env.GOOGLE_CLIENT_ID;

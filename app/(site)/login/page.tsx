@@ -23,7 +23,6 @@ export default async function LoginPage({
       nextPath={nextPath}
       initialError={error}
       googleEnabled={providers.google}
-      appleEnabled={providers.apple}
     />
   );
 }
