@@ -171,6 +171,61 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ix_tpay_invitation_id ON t_payment (invitation_id)`,
   `CREATE INDEX IF NOT EXISTS ix_tpay_status        ON t_payment (payment_status)`,
   `CREATE INDEX IF NOT EXISTS ix_tpay_created_on    ON t_payment (created_on)`,
+
+  `CREATE TABLE IF NOT EXISTS m_invitation_media (
+    id                BIGINT        GENERATED ALWAYS AS IDENTITY,
+    invitation_id     BIGINT        NOT NULL,
+    user_id           BIGINT        DEFAULT NULL,
+    media_type        VARCHAR(16)   NOT NULL DEFAULT 'photo',
+    category          VARCHAR(24)   NOT NULL,
+    serial_no         INTEGER       NOT NULL,
+    std_filename      VARCHAR(80)   NOT NULL,
+    orig_filename     VARCHAR(200)  NOT NULL,
+    mime_type         VARCHAR(64)   NOT NULL,
+    file_size_bytes   INTEGER       NOT NULL DEFAULT 0,
+    r2_object_key     VARCHAR(320)  NOT NULL,
+    public_url        VARCHAR(500)  NOT NULL,
+    r2_status         VARCHAR(24)   NOT NULL DEFAULT 'stored',
+    sort_order        INTEGER       NOT NULL DEFAULT 0,
+    r2_cleanup_on     TIMESTAMPTZ   DEFAULT NULL,
+    r2_deleted_on     TIMESTAMPTZ   DEFAULT NULL,
+    created_on        TIMESTAMPTZ   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_on        TIMESTAMPTZ   DEFAULT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_mmed_inv_cat_serial UNIQUE (invitation_id, category, serial_no),
+    CONSTRAINT uq_mmed_r2_key         UNIQUE (r2_object_key),
+    CONSTRAINT fk_mmed_invitation_id  FOREIGN KEY (invitation_id) REFERENCES m_invitation (id) ON DELETE CASCADE,
+    CONSTRAINT fk_mmed_user_id        FOREIGN KEY (user_id)       REFERENCES m_user (id)       ON DELETE SET NULL,
+    CONSTRAINT ck_mmed_media_type     CHECK (media_type IN ('photo', 'video')),
+    CONSTRAINT ck_mmed_category       CHECK (category IN ('bride', 'groom', 'bride_parents', 'groom_parents', 'couple', 'family', 'video')),
+    CONSTRAINT ck_mmed_r2_status      CHECK (r2_status IN ('pending', 'uploading', 'stored', 'failed', 'deleted')),
+    CONSTRAINT ck_mmed_serial_no      CHECK (serial_no > 0)
+  )`,
+  `CREATE INDEX IF NOT EXISTS ix_mmed_invitation_id ON m_invitation_media (invitation_id)`,
+  `CREATE INDEX IF NOT EXISTS ix_mmed_inv_category  ON m_invitation_media (invitation_id, category, sort_order)`,
+  `CREATE INDEX IF NOT EXISTS ix_mmed_r2_cleanup    ON m_invitation_media (r2_status, r2_cleanup_on)`,
+
+  `CREATE TABLE IF NOT EXISTS r_scene_media (
+    id              BIGINT        GENERATED ALWAYS AS IDENTITY,
+    invitation_id   BIGINT        NOT NULL,
+    media_id        BIGINT        NOT NULL,
+    scene_id        VARCHAR(48)   NOT NULL,
+    slot_id         VARCHAR(48)   NOT NULL,
+    focal_x         SMALLINT      NOT NULL DEFAULT 50,
+    focal_y         SMALLINT      NOT NULL DEFAULT 50,
+    zoom_pct        SMALLINT      NOT NULL DEFAULT 100,
+    sort_order      INTEGER       NOT NULL DEFAULT 0,
+    created_on      TIMESTAMPTZ   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_on      TIMESTAMPTZ   DEFAULT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uq_rsme_inv_slot_media UNIQUE (invitation_id, slot_id, media_id),
+    CONSTRAINT fk_rsme_invitation_id  FOREIGN KEY (invitation_id) REFERENCES m_invitation (id)       ON DELETE CASCADE,
+    CONSTRAINT fk_rsme_media_id       FOREIGN KEY (media_id)      REFERENCES m_invitation_media (id) ON DELETE CASCADE,
+    CONSTRAINT ck_rsme_focal          CHECK (focal_x BETWEEN 0 AND 100 AND focal_y BETWEEN 0 AND 100),
+    CONSTRAINT ck_rsme_zoom           CHECK (zoom_pct BETWEEN 100 AND 200)
+  )`,
+  `CREATE INDEX IF NOT EXISTS ix_rsme_invitation_id ON r_scene_media (invitation_id, scene_id, sort_order)`,
+  `CREATE INDEX IF NOT EXISTS ix_rsme_media_id      ON r_scene_media (media_id)`,
 ];
 
 type D1PreparedStatement = {
@@ -242,7 +297,7 @@ async function init(): Promise<Client> {
       connectionString: pooledUrl,
       max: 5,
       idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 25_000,
       ssl: pgSslOption(pooledUrl),
     });
     client = { query: (s, p) => pool.query(s, p) as unknown as Promise<{ rows: Row[] }> };
@@ -251,7 +306,7 @@ async function init(): Promise<Client> {
     if (directUrl) {
       const ddl = new PgClient({
         connectionString: directUrl,
-        connectionTimeoutMillis: 10_000,
+        connectionTimeoutMillis: 25_000,
         ssl: pgSslOption(directUrl),
       });
       await ddl.connect();
@@ -281,7 +336,12 @@ async function init(): Promise<Client> {
 }
 
 export function db(): Promise<Client> {
-  if (!g.__db) g.__db = init();
+  if (!g.__db) {
+    g.__db = init().catch((err) => {
+      g.__db = undefined;
+      throw err;
+    });
+  }
   return g.__db;
 }
 

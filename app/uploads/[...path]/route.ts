@@ -1,16 +1,25 @@
 import { readLocal, usingS3 } from '@/lib/storage';
 
 export const runtime = 'nodejs';
-const TYPES: Record<string, string> = { webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm' };
+const TYPES: Record<string, string> = {
+  webp: 'image/webp',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  avif: 'image/avif',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+};
 
-/** Serves locally stored files in test mode. In production, S3 and CloudFront serve the files instead. */
+/** Serves locally stored files in test mode. In production, R2 / S3 serves the files instead. */
 export async function GET(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   if (usingS3()) return new Response('Not found', { status: 404 });
   const { path } = await params;
   const key = path.join('/');
   const buf = await readLocal(key);
   if (!buf) return new Response('Not found', { status: 404 });
-  const type = TYPES[key.split('.').pop() || ''] || 'application/octet-stream';
+  const ext = (key.split('.').pop() || '').toLowerCase();
+  const type = TYPES[ext] || 'application/octet-stream';
   const headers: Record<string, string> = { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable', 'accept-ranges': 'bytes' };
   const range = req.headers.get('range');
   if (range) {

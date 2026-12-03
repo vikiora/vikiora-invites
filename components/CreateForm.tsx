@@ -5,8 +5,10 @@ import TemplateRenderer, { type TrackInfo } from './TemplateRenderer';
 import UpgradeModal from './UpgradeModal';
 import CelebrationConcluded from './CelebrationConcluded';
 import PersonalizeLocaleSection from './PersonalizeLocaleSection';
+import PhotoManager, { type MediaItem, type SceneAssignment } from './PhotoManager';
 import { useLocale } from './LocaleProvider';
 import { OCCASIONS, isCoupleOccasion, type TemplateMeta } from '@/lib/occasions';
+import { PHOTO_CATEGORY_MAP, getTemplatePhotoProfile } from '@/lib/photo-config';
 import {
   PLAN_ORDER,
   canUseTemplateTier,
@@ -133,7 +135,12 @@ export default function CreateForm({
   const [simulatedExpired, setSimulatedExpired] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [simMsg, setSimMsg] = useState('');
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [draftUid] = useState(() => `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`);
+  const [draftMedia, setDraftMedia] = useState<MediaItem[]>([]);
+  const [draftAssignments, setDraftAssignments] = useState<SceneAssignment[]>([]);
   const tpl = findTpl(cfg.template) ?? startTpl;
+  const photoProfile = getTemplatePhotoProfile(cfg.template, cfg.occasion);
   const planCaps = usePlanCaps(plan);
   const p = planCaps.plan;
   const templateLocked = !canUseTemplateTier(plan, tpl.tier);
@@ -306,7 +313,10 @@ export default function CreateForm({
     }
     setError(''); setSaving(true);
     try {
-      const body = JSON.stringify({ config: cfg, ownerName, ownerPhone });
+      const payload = editKey
+        ? { config: cfg, ownerName, ownerPhone }
+        : { config: cfg, ownerName, ownerPhone, draftMedia, draftAssignments };
+      const body = JSON.stringify(payload);
       const res = await fetch(editKey ? `/api/invitations/${editKey}` : '/api/invitations', { method: editKey ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Could not save.');
@@ -545,72 +555,76 @@ export default function CreateForm({
           </div>
 
           <div className="panel">
-            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>Photos</h3>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <div>
+                <h3 style={{ margin: 0 }}>Upload Photos</h3>
+                <p className="muted small" style={{ margin: '4px 0 0' }}>
+                  Organize portraits in separate optional categories (Bride, Groom, Parents, Couple, Family) with automatic serial naming &amp; scene assignment.
+                </p>
+              </div>
               {p.maxPhotos > 0 ? (
-                <span className="pill" data-photo-counter="true">{cfg.photos.length} / {p.maxPhotos} photos uploaded</span>
+                <span className="pill ok" data-photo-counter="true">
+                  {draftMedia.length > 0 ? `${draftMedia.length} organized` : `${cfg.photos.length} uploaded`} · Optional
+                </span>
               ) : (
                 <span className="pill warn">Locked on Free</span>
               )}
             </div>
 
             {p.maxPhotos === 0 ? (
-              <div className="gate-lock">
+              <div className="gate-lock" style={{ marginTop: 12 }}>
                 <div>
-                  <strong>Unlock up to {planConfig.silver.maxPhotos} photos with {planConfig.silver.name} ({planConfig.silver.priceLabel})</strong>
-                  <p className="muted small" style={{ margin: '4px 0 0' }}>Custom S3 photo uploads are disabled on Free Preview.</p>
+                  <strong>Unlock Categorized Photo Manager with {planConfig.silver.name} ({planConfig.silver.priceLabel})</strong>
+                  <p className="muted small" style={{ margin: '4px 0 0' }}>Custom photo uploads are disabled on Free Preview. You can still publish cleanly with 0 photos.</p>
                 </div>
                 <button
                   type="button"
                   className="btn small primary"
-                  onClick={() => openUpgrade('silver', `Unlock up to ${planConfig.silver.maxPhotos} custom S3 photos with ${planConfig.silver.name} (${planConfig.silver.priceLabel})`)}
+                  onClick={() => openUpgrade('silver', `Unlock Photo Manager with ${planConfig.silver.name} (${planConfig.silver.priceLabel})`)}
                 >
                   Unlock with Silver Pass
                 </button>
               </div>
             ) : (
-              <>
-                <p className="muted small" style={{ margin: '8px 0 0' }}>
-                  Photos are shrunk on your phone before upload.
-                </p>
-                <div className="field">
-                  <label htmlFor="photos">Add photos ({cfg.photos.length} / {p.maxPhotos})</label>
-                  <input
-                    id="photos"
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    disabled={photoCapReached}
-                    onChange={(e) => { addPhotos(e.target.files); e.target.value = ''; }}
-                  />
+              <div className="pm-launcher">
+                <div className="pm-cat-chips">
+                  {photoProfile.categories.map((catId) => {
+                    const spec = PHOTO_CATEGORY_MAP[catId];
+                    const max = photoProfile.maxPerCategory[catId] ?? spec.max;
+                    const count = draftMedia.filter((m) => m.category === catId).length;
+                    return (
+                      <span className={`pm-cat-chip ${count > 0 ? 'has' : ''}`} key={catId}>
+                        {spec.shortLabel} <b>{count}/{max}</b>
+                      </span>
+                    );
+                  })}
                 </div>
-                {photoCapReached && nextPhotoPlan && (
-                  <div className="gate-lock" style={{ marginTop: 10 }}>
-                    <span>
-                      You reached the <b>{p.maxPhotos}-photo</b> limit on {p.name}. Upgrade to <b>{planConfig[nextPhotoPlan].name} ({planConfig[nextPhotoPlan].priceLabel})</b> for up to {planConfig[nextPhotoPlan].maxPhotos} photos.
-                    </span>
-                    <button
-                      type="button"
-                      className="btn small primary"
-                      onClick={() => openUpgrade(nextPhotoPlan, `Upgrade to ${planConfig[nextPhotoPlan].name} for up to ${planConfig[nextPhotoPlan].maxPhotos} photos`)}
-                    >
-                      Upgrade
-                    </button>
+
+                {draftMedia.length > 0 && (
+                  <div className="thumbs" style={{ marginTop: 10 }}>
+                    {draftMedia.map((m) => (
+                      <div className="thumb" key={m.id} title={`${m.stdFilename} (${m.origFilename})`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={m.url} alt={m.stdFilename} />
+                      </div>
+                    ))}
                   </div>
                 )}
-              </>
-            )}
 
-            {uploading > 0 && <p className="muted small">Uploading {uploading}…</p>}
-            <div className="thumbs">
-              {cfg.photos.map((u, i) => (
-                <div className="thumb" key={u}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={u.replace('-1600.webp', '-800.webp')} alt="" />
-                  <button type="button" aria-label="Remove photo" onClick={() => set('photos', cfg.photos.filter((_, j) => j !== i))}>×</button>
+                <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span className="muted small">
+                    Every category is 100% optional — upload 0 photos or pick photos per section &amp; scene.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn primary small"
+                    onClick={() => setPhotoModalOpen(true)}
+                  >
+                    {draftMedia.length > 0 || cfg.photos.length > 0 ? 'Manage Photos & Scenes →' : 'Open Photo Manager →'}
+                  </button>
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
           </div>
 
           <div className="panel">
@@ -714,6 +728,58 @@ export default function CreateForm({
         <div className="overlay" role="dialog" aria-label="Preview">
           <button className="btn small close" onClick={() => setShowPreview(false)}>Close preview</button>
           <div style={{ width: '100%', maxWidth: 360 }}>{frame}</div>
+        </div>
+      )}
+
+      {photoModalOpen && (
+        <div
+          className="pm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Photo Manager"
+          onClick={(e) => { if (e.target === e.currentTarget) setPhotoModalOpen(false); }}
+        >
+          <div className="pm-modal-shell">
+            <PhotoManager
+              manageKey={editKey || undefined}
+              draftUid={draftUid}
+              occasion={cfg.occasion}
+              template={cfg.template}
+              eventTitle={buildEventTitle(cfg)}
+              eventDate={cfg.dateTime}
+              draftMedia={draftMedia}
+              draftAssignments={draftAssignments}
+              onDraftChange={(nextMedia, nextAssign) => {
+                setDraftMedia(nextMedia);
+                setDraftAssignments(nextAssign);
+                const orderedUrls = (
+                  nextAssign.length > 0
+                    ? nextAssign
+                        .map((a) => nextMedia.find((m) => m.id === a.mediaId))
+                        .filter((m): m is MediaItem => !!m)
+                    : nextMedia
+                )
+                  .map((m) => m.publicUrl || m.url)
+                  .filter((u, idx, arr) => !!u && arr.indexOf(u) === idx);
+                set('photos', orderedUrls.slice(0, Math.max(12, p.maxPhotos)));
+              }}
+              onSavedSync={(nextMedia, nextAssign) => {
+                setDraftMedia(nextMedia);
+                setDraftAssignments(nextAssign);
+                const orderedUrls = (
+                  nextAssign.length > 0
+                    ? nextAssign
+                        .map((a) => nextMedia.find((m) => m.id === a.mediaId))
+                        .filter((m): m is MediaItem => !!m)
+                    : nextMedia
+                )
+                  .map((m) => m.publicUrl || m.url)
+                  .filter((u, idx, arr) => !!u && arr.indexOf(u) === idx);
+                set('photos', orderedUrls.slice(0, Math.max(12, p.maxPhotos)));
+              }}
+              onClose={() => setPhotoModalOpen(false)}
+            />
+          </div>
         </div>
       )}
 

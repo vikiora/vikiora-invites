@@ -3,8 +3,9 @@ import path from 'path';
 import { siteUrl } from './util';
 
 /**
- * Files go to Amazon S3 when S3_BUCKET is set, otherwise to ./.data/uploads (testing only).
- * Keys look like: u/202702/AbC123xyz-1600.webp
+ * Files go to Cloudflare R2 / S3 when S3_BUCKET is set, otherwise to ./.data/uploads (local dev).
+ * Keys look like: customers/{customerId}/invitations/{invUid}/{category}/{stdFilename}
+ * or legacy: invites/{invUid}/...
  */
 const LOCAL_DIR = path.resolve(process.env.UPLOAD_DIR || './.data/uploads');
 
@@ -14,6 +15,7 @@ export function publicUrl(key: string): string {
   if (usingS3()) {
     const base =
       process.env.S3_PUBLIC_BASE ||
+      process.env.R2_PUBLIC_BASE ||
       `https://${process.env.S3_BUCKET}.s3.${process.env.S3_REGION || 'ap-south-1'}.amazonaws.com`;
     return `${base.replace(/\/$/, '')}/${key}`;
   }
@@ -31,8 +33,10 @@ export function keyFromUrl(url: string): string | null {
 
 async function s3() {
   const { S3Client } = await import('@aws-sdk/client-s3');
+  const endpoint = process.env.S3_ENDPOINT || process.env.R2_ENDPOINT || undefined;
   return new S3Client({
-    region: process.env.S3_REGION || 'ap-south-1',
+    region: process.env.S3_REGION || (endpoint ? 'auto' : 'ap-south-1'),
+    endpoint,
     credentials: process.env.S3_ACCESS_KEY_ID
       ? { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '' }
       : undefined,
@@ -59,7 +63,7 @@ export async function putObject(key: string, body: Buffer, contentType: string):
   return publicUrl(key);
 }
 
-/** For large files such as video. The browser uploads straight to S3 with this short-lived link. */
+/** For large files such as video. The browser uploads straight to R2/S3 with this short-lived link. */
 export async function presignPut(key: string, contentType: string): Promise<string> {
   const { PutObjectCommand } = await import('@aws-sdk/client-s3');
   const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
@@ -70,7 +74,25 @@ export async function presignPut(key: string, contentType: string): Promise<stri
   );
 }
 
+/** Short-lived signed GET URL for private Cloudflare R2 / S3 buckets (falls back to local /uploads URL in dev). */
+export async function presignGet(key: string, expiresIn = 900): Promise<string> {
+  if (!usingS3()) return publicUrl(key);
+  const { GetObjectCommand } = await import('@aws-sdk/client-s3');
+  const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
+  return getSignedUrl(
+    await s3(),
+    new GetObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key }),
+    { expiresIn },
+  );
+}
+
 export const invitePrefix = (inviteId: string) => `invites/${inviteId.replace(/[^A-Za-z0-9_-]/g, '')}/`;
+
+export const customerInvitePrefix = (customerId: string | number | null | undefined, inviteUid: string) => {
+  const cust = customerId ? String(customerId).replace(/[^A-Za-z0-9_-]/g, '') : 'guest';
+  const inv = inviteUid.replace(/[^A-Za-z0-9_-]/g, '');
+  return `customers/${cust}/invitations/${inv}/`;
+};
 
 export async function deleteObject(key: string): Promise<void> {
   if (usingS3()) {
@@ -81,9 +103,9 @@ export async function deleteObject(key: string): Promise<void> {
   }
 }
 
-/** Recursively deletes all objects under a dedicated invite prefix (e.g. invites/{inviteId}/). */
+/** Recursively deletes all objects under a dedicated invite prefix (invites/... or customers/.../invitations/...). */
 export async function deletePrefix(prefix: string): Promise<number> {
-  if (!prefix || !prefix.startsWith('invites/') || prefix.includes('..')) return 0;
+  if (!prefix || (!prefix.startsWith('invites/') && !prefix.startsWith('customers/')) || prefix.includes('..')) return 0;
   if (usingS3()) {
     const { ListObjectsV2Command, DeleteObjectsCommand } = await import('@aws-sdk/client-s3');
     const client = await s3();

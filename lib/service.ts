@@ -9,7 +9,7 @@ import {
 import type { InvitationRow, InviteConfig, PlanId } from './types';
 import { PLANS, normalizePlanId } from './plans';
 import { id, secretKey, slugify } from './util';
-import { deleteImageByUrl, deletePrefix, invitePrefix } from './storage';
+import { customerInvitePrefix, deleteImageByUrl, deleteObject, deletePrefix, invitePrefix } from './storage';
 import {
   buildEventTitle,
   computeExpiresAt,
@@ -114,6 +114,7 @@ export async function updateInvitation(
 
 export async function deleteInvitation(row: InvitationRow) {
   await deletePrefix(invitePrefix(row.public_uid || String(row.id))).catch(() => {});
+  await deletePrefix(customerInvitePrefix(row.user_id, row.public_uid || String(row.id))).catch(() => {});
   for (const u of [...row.config.photos, row.config.video ?? '']) if (u) await deleteImageByUrl(u).catch(() => {});
   await q('DELETE FROM m_invitation WHERE id=$1', [row.id]);
 }
@@ -145,9 +146,16 @@ export async function applyPlan(invitationId: string | number, plan: PlanId) {
  */
 export async function purgeExpiredInvitation(row: InvitationRow): Promise<void> {
   await deletePrefix(invitePrefix(row.public_uid || String(row.id))).catch(() => {});
+  await deletePrefix(customerInvitePrefix(row.user_id, row.public_uid || String(row.id))).catch(() => {});
   for (const u of [...(row.config?.photos ?? []), row.config?.video ?? '']) {
     if (u) await deleteImageByUrl(u).catch(() => {});
   }
+  await q(
+    `UPDATE m_invitation_media
+        SET r2_status='deleted', r2_deleted_on=COALESCE(r2_deleted_on, CURRENT_TIMESTAMP), updated_on=CURRENT_TIMESTAMP
+      WHERE invitation_id=$1 AND r2_status <> 'deleted'`,
+    [row.id],
+  ).catch(() => {});
   await q('DELETE FROM r_invitation_guest WHERE invitation_id=$1', [row.id]);
 
   const preservedTitle = row.event_title || buildEventTitle(row.config);
@@ -190,6 +198,38 @@ export async function runInvitationExpiryCleanup(limit = 200): Promise<{ expired
     await purgeExpiredInvitation(row);
   }
   return { expired: due.length, ids: due.map((r) => String(r.id)) };
+}
+
+/**
+ * Strict 15-Day Post-Wedding R2 Auto-Cleanup (idempotent).
+ * Deletes stored media objects from Cloudflare R2 / local storage once `r2_cleanup_on < NOW()`,
+ * and marks `r2_status = 'deleted'` with `r2_deleted_on`.
+ */
+export async function runR2MediaCleanup(limit = 500): Promise<{ deleted: number; ids: string[] }> {
+  const now = new Date();
+  const due = await q<{ id: string; r2_key: string; invitation_id: string }>(
+    `SELECT id, r2_key, invitation_id
+       FROM m_invitation_media
+      WHERE r2_status = 'stored'
+        AND r2_cleanup_on IS NOT NULL
+        AND r2_cleanup_on < $1
+      LIMIT $2`,
+    [now, limit],
+  );
+  const deletedIds: string[] = [];
+  for (const item of due) {
+    await deleteObject(item.r2_key).catch(() => {});
+    await q(
+      `UPDATE m_invitation_media
+          SET r2_status = 'deleted',
+              r2_deleted_on = CURRENT_TIMESTAMP,
+              updated_on = CURRENT_TIMESTAMP
+        WHERE id = $1`,
+      [item.id],
+    );
+    deletedIds.push(String(item.id));
+  }
+  return { deleted: deletedIds.length, ids: deletedIds };
 }
 
 export async function stats(invitationId: string | number) {

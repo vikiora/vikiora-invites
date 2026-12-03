@@ -121,8 +121,12 @@ export default function Dashboard(p: Props) {
               <a className="btn wa small" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
               <Link className="btn small" href={`/i/${p.slug}`} target="_blank">Open invitation</Link>
               <Link className="btn small" href={`/create?edit=${p.manageKey}`}>Edit</Link>
+              <Link className="btn small primary" href={`/manage/${p.manageKey}/photos`}>Manage Photos &amp; Scenes</Link>
+              <a className="btn small" href={`/api/keepsake/${p.manageKey}`}>⬇ Download Keepsake (.html)</a>
             </div>
-            <p className="muted small" style={{ marginBottom: 0 }}>The link shows a large card in WhatsApp with the cover of your invitation.</p>
+            <p className="muted small" style={{ marginBottom: 0 }}>
+              The link shows a large card in WhatsApp with the cover of your invitation. Uploaded photos are auto-cleaned 15 days after the event — use <b>Download Keepsake (.html)</b> anytime to keep a permanent offline copy.
+            </p>
           </div>
         </div>
         <div className="linkbox" style={{ marginTop: 14 }}><span style={{ flex: 1 }}><b>Your private management link:</b> {manageUrl}</span><button className="btn small" onClick={() => flash('mng', manageUrl)}>{copied === 'mng' ? 'Copied' : 'Copy'}</button></div>
