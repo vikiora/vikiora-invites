@@ -28,6 +28,13 @@ import type { InviteConfig, PlanId } from '@/lib/types';
 function blank(tpl: TemplateMeta): InviteConfig {
   const o = tpl.occasion;
   const couple = isCoupleOccasion(o);
+  const defaultNames =
+    o === 'wedding' ? ['Aarav', 'Ananya']
+    : o === 'engagement' ? ['Rohan', 'Meera']
+    : o === 'anniversary' ? ['Rajesh', 'Sunita']
+    : o === 'birthday' ? ['Kabir']
+    : o === 'housewarming' ? ['The Sharma Family']
+    : ['Vikram & Family'];
   const defaultEvent =
     o === 'wedding' ? 'The Wedding'
     : o === 'engagement' ? 'Ring Ceremony'
@@ -35,15 +42,28 @@ function blank(tpl: TemplateMeta): InviteConfig {
     : o === 'anniversary' ? 'Anniversary Dinner'
     : o === 'housewarming' ? 'Griha Pravesh Pooja'
     : 'Celebration';
+  const defaultVenue =
+    o === 'birthday'
+      ? { name: 'Little Stars Play Hall', address: 'Indiranagar, Bengaluru', mapQuery: 'Indiranagar Bengaluru' }
+      : o === 'housewarming'
+        ? { name: 'Shanti Niwas, Villa 14', address: 'Whitefield, Bengaluru', mapQuery: 'Whitefield Bengaluru' }
+        : { name: 'Raj Vilas Palace', address: 'Amer Road, Jaipur', mapQuery: 'Raj Vilas Palace Jaipur' };
   return {
-    occasion: o, template: tpl.id, language: 'en',
-    names: couple ? ['', ''] : [''],
-    parents: o === 'wedding' ? ['', ''] : undefined,
-    age: undefined,
-    hostLine: '', dateTime: '',
-    venue: { name: '', address: '', mapQuery: '' },
-    events: [{ name: defaultEvent, when: '', where: '', dressCode: '' }],
-    photos: [], video: null, music: null, closingLine: '', hashtag: '',
+    occasion: o,
+    template: tpl.id,
+    language: 'en',
+    names: couple ? defaultNames.slice(0, 2) : defaultNames.slice(0, 1),
+    parents: o === 'wedding' ? ['Mr. Ashok & Mrs. Kavita Sharma', 'Mr. Vikram & Mrs. Meera Mehta'] : undefined,
+    age: o === 'birthday' ? 5 : undefined,
+    hostLine: '',
+    dateTime: '2027-02-12T19:30',
+    venue: defaultVenue,
+    events: [{ name: defaultEvent, when: 'Fri, 12 Feb, 7:30 PM', where: defaultVenue.name, dressCode: 'Festive Traditional' }],
+    photos: [],
+    video: null,
+    music: null,
+    closingLine: 'With love & blessings',
+    hashtag: '',
   };
 }
 

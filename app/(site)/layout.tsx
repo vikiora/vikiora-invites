@@ -25,7 +25,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             {BRAND}
           </Link>
           <nav className="nav" aria-label="Main">
-            <Link href="/templates">Templates</Link>
+            <Link href="/templates">HTML Invites</Link>
+            <Link href="/videos">Video Invites</Link>
             <Link href="/pricing">{pricingOn ? 'Pricing' : 'Features'}</Link>
             <Link href="/guides">Guides</Link>
             <HeaderLocaleSwitcher />
@@ -43,7 +44,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             </p>
           </div>
           <div className="footer-links">
-            <Link href="/templates">Templates</Link>
+            <Link href="/templates">HTML Invites</Link>
+            <Link href="/videos">Video Invites</Link>
             <Link href="/create">Create</Link>
             <Link href="/pricing">{pricingOn ? 'Pricing' : 'Features'}</Link>
             <Link href="/guides">Guides</Link>

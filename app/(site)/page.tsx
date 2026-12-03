@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTemplates } from '@/lib/templates';
+import { getVideoTemplates } from '@/lib/video-templates';
 import { BRAND } from '@/lib/brand';
 import HomeCategoryExplorer from '@/components/HomeCategoryExplorer';
 import EventPassPricing from '@/components/EventPassPricing';
 import PersonalizeLocaleSection from '@/components/PersonalizeLocaleSection';
+import HomeVideoShowcase from '@/components/HomeVideoShowcase';
 
 export const metadata: Metadata = {
   title: `${BRAND} — Make Every Moment Inviting.`,
@@ -66,6 +68,7 @@ const FAQS = [
 
 export default function HomePage() {
   const templates = getTemplates();
+  const videos = getVideoTemplates();
   return (
     <>
       {/* Hero */}
@@ -137,6 +140,9 @@ export default function HomePage() {
 
       {/* Personalize Your Invitation — Global Country & Language Selector */}
       <PersonalizeLocaleSection />
+
+      {/* Dynamic Rotating Video Invitations Showcase (auto-cycles all videos from VIDEO_TEMPLATES) */}
+      <HomeVideoShowcase videos={videos} />
 
       {/* Category-first Occasion Explorer */}
       <section className="section">
