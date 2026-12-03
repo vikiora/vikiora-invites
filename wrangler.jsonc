@@ -1,8 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vikiora-invites",
-  "main": ".open-next/worker.js",
-  "compatibility_date": "2026-11-30",
+  "main": "custom-worker.ts",
+  "compatibility_date": "2026-12-03",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "binding": "ASSETS",
@@ -14,13 +14,9 @@
       "custom_domain": true
     }
   ],
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "vikiora-invites-db",
-      "database_id": "fc1e4b43-ffa5-476c-9a93-b775b0ca0f3d"
-    }
-  ],
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  },
   "observability": {
     "enabled": true,
     "traces": {
@@ -29,9 +25,12 @@
   },
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://invites.vikiora.com",
-    "NEXT_PUBLIC_COMING_SOON": "true",
-    "PRICING_ENABLED": "true",
-    "PAYMENT_MODE": "mock",
+    "NEXT_PUBLIC_BRAND_NAME": "Vikiora Invites",
+    "NEXT_PUBLIC_COMING_SOON": "false",
+    "PRICING_ENABLED": "false",
+    "PGSSL": "require",
+    "DEFAULT_FALLBACK_COUNTRY": "IN",
+    "ALLOW_DEV_SIMULATE_EXPIRY": "false",
     "NEXT_PUBLIC_ADSENSE_CLIENT": "ca-pub-5222843030063088",
     "NEXT_PUBLIC_ADSENSE_SLOT_GALLERY": "5979260884",
     "NEXT_PUBLIC_ADSENSE_SLOT_POSTSAVE": "4267558112",

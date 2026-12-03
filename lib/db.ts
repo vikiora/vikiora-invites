@@ -177,28 +177,23 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS m_invitation_media (
     id                BIGINT        GENERATED ALWAYS AS IDENTITY,
     invitation_id     BIGINT        NOT NULL,
-    user_id           BIGINT        DEFAULT NULL,
-    media_type        VARCHAR(16)   NOT NULL DEFAULT 'photo',
     category          VARCHAR(24)   NOT NULL,
     serial_no         INTEGER       NOT NULL,
     std_filename      VARCHAR(80)   NOT NULL,
     orig_filename     VARCHAR(200)  NOT NULL,
+    r2_key            VARCHAR(320)  NOT NULL,
     mime_type         VARCHAR(64)   NOT NULL,
-    file_size_bytes   INTEGER       NOT NULL DEFAULT 0,
-    r2_object_key     VARCHAR(320)  NOT NULL,
-    public_url        VARCHAR(500)  NOT NULL,
-    r2_status         VARCHAR(24)   NOT NULL DEFAULT 'stored',
+    file_bytes        INTEGER       NOT NULL DEFAULT 0,
     sort_order        INTEGER       NOT NULL DEFAULT 0,
+    r2_status         VARCHAR(24)   NOT NULL DEFAULT 'stored',
     r2_cleanup_on     TIMESTAMPTZ   DEFAULT NULL,
     r2_deleted_on     TIMESTAMPTZ   DEFAULT NULL,
     created_on        TIMESTAMPTZ   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_on        TIMESTAMPTZ   DEFAULT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uq_mmed_inv_cat_serial UNIQUE (invitation_id, category, serial_no),
-    CONSTRAINT uq_mmed_r2_key         UNIQUE (r2_object_key),
+    CONSTRAINT uq_mmed_r2_key         UNIQUE (r2_key),
     CONSTRAINT fk_mmed_invitation_id  FOREIGN KEY (invitation_id) REFERENCES m_invitation (id) ON DELETE CASCADE,
-    CONSTRAINT fk_mmed_user_id        FOREIGN KEY (user_id)       REFERENCES m_user (id)       ON DELETE SET NULL,
-    CONSTRAINT ck_mmed_media_type     CHECK (media_type IN ('photo', 'video')),
     CONSTRAINT ck_mmed_category       CHECK (category IN ('bride', 'groom', 'bride_parents', 'groom_parents', 'couple', 'family', 'video')),
     CONSTRAINT ck_mmed_r2_status      CHECK (r2_status IN ('pending', 'uploading', 'stored', 'failed', 'deleted')),
     CONSTRAINT ck_mmed_serial_no      CHECK (serial_no > 0)
@@ -230,41 +225,6 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ix_rsme_media_id      ON r_scene_media (media_id)`,
 ];
 
-type D1PreparedStatement = {
-  bind(...values: unknown[]): D1PreparedStatement;
-  all<T = Row>(): Promise<{ results?: T[] }>;
-};
-type D1Database = {
-  prepare(query: string): D1PreparedStatement;
-};
-
-async function getD1(): Promise<D1Database | null> {
-  try {
-    const mod = await import('@opennextjs/cloudflare');
-    const ctx = mod.getCloudflareContext();
-    const env = ctx?.env as { DB?: D1Database } | undefined;
-    return env?.DB ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function toD1Sql(sql: string): string {
-  return sql
-    .replace(/\$(\d+)/g, '?$1')
-    .replace(/\bnow\(\)/gi, "datetime('now')")
-    .replace(/\bCURRENT_TIMESTAMP\b/gi, "datetime('now')")
-    .replace(/::jsonb\b/gi, '');
-}
-
-function toD1Param(v: unknown): unknown {
-  if (v === undefined || v === null) return null;
-  if (v instanceof Date) return v.toISOString();
-  if (typeof v === 'boolean') return v ? 1 : 0;
-  if (typeof v === 'object') return JSON.stringify(v);
-  return v;
-}
-
 function hydrateRow(row: Row): Row {
   if (!row) return row;
   const out = { ...row };
@@ -277,69 +237,76 @@ function hydrateRow(row: Row): Row {
   return out;
 }
 
-const g = globalThis as unknown as { __db?: Promise<Client> };
+const g = globalThis as unknown as {
+  __db?: Promise<Client>;
+  __schemaReady?: Promise<void>;
+};
 
-function pgSslOption(url: string) {
-  if (
-    process.env.PGSSL === 'require' ||
-    /sslmode=(require|verify-full|verify-ca)/i.test(url) ||
-    /\.neon\.tech\b/i.test(url)
-  ) {
-    return { rejectUnauthorized: false };
+async function resolveEnv(key: string): Promise<string | undefined> {
+  if (process.env[key]) return process.env[key];
+  try {
+    const mod = await import('@opennextjs/cloudflare');
+    const ctx = mod.getCloudflareContext();
+    const env = ctx?.env as Record<string, unknown> | undefined;
+    const val = env?.[key];
+    return typeof val === 'string' && val ? val : undefined;
+  } catch {
+    return undefined;
   }
-  return undefined;
 }
 
-async function init(): Promise<Client> {
-  let client: Client;
-  if (process.env.DATABASE_URL) {
-    const { Pool, Client: PgClient } = await import('pg');
-    const pooledUrl = process.env.DATABASE_URL;
-    const pool = new Pool({
-      connectionString: pooledUrl,
-      max: 5,
-      idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 25_000,
-      ssl: pgSslOption(pooledUrl),
-    });
-    client = { query: (s, p) => pool.query(s, p) as unknown as Promise<{ rows: Row[] }> };
-
-    const directUrl = process.env.DATABASE_URL_UNPOOLED;
-    if (directUrl) {
-      const ddl = new PgClient({
-        connectionString: directUrl,
-        connectionTimeoutMillis: 25_000,
-        ssl: pgSslOption(directUrl),
-      });
-      await ddl.connect();
-      try {
-        for (const stmt of SCHEMA) await ddl.query(stmt);
-      } finally {
-        await ddl.end();
+async function ensureNeonSchema(url: string): Promise<void> {
+  if (!g.__schemaReady) {
+    g.__schemaReady = (async () => {
+      const { neon } = await import('@neondatabase/serverless');
+      const sql = neon(url);
+      const check = await sql.query(`SELECT to_regclass('public.r_scene_media') AS ok`);
+      if (check?.[0]?.ok) return;
+      const directUrl = (await resolveEnv('DATABASE_URL_UNPOOLED')) || url;
+      const ddlSql = directUrl === url ? sql : neon(directUrl);
+      for (const stmt of SCHEMA) {
+        await ddlSql.query(stmt);
       }
-      return client;
-    }
-  } else {
-    const { PGlite } = await import('@electric-sql/pglite');
-    const { mkdirSync } = await import('fs');
-    const dir = process.env.PGLITE_DIR || './.data/pglite';
-    mkdirSync(dir, { recursive: true });
-    const db = new PGlite(dir);
-    await db.waitReady;
-    client = {
-      query: async (s, p) => {
-        const r = await db.query(s, p);
-        return { rows: r.rows as Row[] };
-      },
-    };
+    })().catch((err) => {
+      g.__schemaReady = undefined;
+      throw err;
+    });
   }
+  return g.__schemaReady;
+}
+
+async function initLocalPglite(): Promise<Client> {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const { mkdirSync } = await import('fs');
+  const dir = process.env.PGLITE_DIR || './.data/pglite';
+  mkdirSync(dir, { recursive: true });
+  const db = new PGlite(dir);
+  await db.waitReady;
+  const client: Client = {
+    query: async (s, p) => {
+      const r = await db.query(s, p);
+      return { rows: r.rows as Row[] };
+    },
+  };
   for (const stmt of SCHEMA) await client.query(stmt);
   return client;
 }
 
-export function db(): Promise<Client> {
+export async function db(): Promise<Client> {
+  const neonUrl = await resolveEnv('DATABASE_URL');
+  if (neonUrl) {
+    await ensureNeonSchema(neonUrl);
+    const { neon } = await import('@neondatabase/serverless');
+    const sql = neon(neonUrl);
+    return {
+      query: async (s, p = []) => {
+        const rows = (await sql.query(s, p)) as Row[];
+        return { rows: Array.isArray(rows) ? rows : [] };
+      },
+    };
+  }
   if (!g.__db) {
-    g.__db = init().catch((err) => {
+    g.__db = initLocalPglite().catch((err) => {
       g.__db = undefined;
       throw err;
     });
@@ -348,13 +315,6 @@ export function db(): Promise<Client> {
 }
 
 export async function q<T = Row>(sql: string, params: any[] = []): Promise<T[]> {
-  const d1 = await getD1();
-  if (d1) {
-    const stmt = d1.prepare(toD1Sql(sql));
-    const bound = params.length ? stmt.bind(...params.map(toD1Param)) : stmt;
-    const res = await bound.all<Row>();
-    return (res.results ?? []).map(hydrateRow) as T[];
-  }
   const c = await db();
   return (await c.query(sql, params)).rows.map(hydrateRow) as T[];
 }

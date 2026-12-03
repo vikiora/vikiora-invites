@@ -82,7 +82,7 @@ export async function POST(req: Request) {
       await q(
         `INSERT INTO r_scene_media (invitation_id, scene_id, slot_id, media_id, focal_x, focal_y, zoom_pct, sort_order)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-         ON CONFLICT (invitation_id, scene_id, slot_id, media_id) DO NOTHING`,
+         ON CONFLICT (invitation_id, slot_id, media_id) DO NOTHING`,
         [
           inv.id,
           String(a.sceneId).slice(0, 64),

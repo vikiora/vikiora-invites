@@ -53,8 +53,13 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             <Link href="/guides">Guides</Link>
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
+            <a href="mailto:vikiora.ai@gmail.com">Support</a>
+            <a href="https://www.instagram.com/vikiora.ai/" target="_blank" rel="noopener noreferrer">Instagram</a>
           </div>
-          <div className="muted small">&copy; {new Date().getFullYear()} {BRAND}</div>
+          <div className="muted small">
+            &copy; {new Date().getFullYear()} {BRAND} ·{' '}
+            <a href="mailto:vikiora.ai@gmail.com">vikiora.ai@gmail.com</a>
+          </div>
         </div>
       </footer>
     </>

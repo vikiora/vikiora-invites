@@ -17,6 +17,7 @@
     "@electric-sql/pglite": "^0.6.1",
     "@neon/config": "^1.14.13",
     "@neon/env": "^2.1.16",
+    "@neondatabase/serverless": "^1.2.2",
     "next": "^15.5.29",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
