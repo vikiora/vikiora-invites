@@ -1,4 +1,5 @@
 import { getInvitationByKey, one, q } from '@/lib/db';
+import { getSessionUser } from '@/lib/auth';
 import {
   PHOTO_CATEGORY_MAP,
   buildR2MediaKey,
@@ -205,11 +206,12 @@ export async function POST(req: Request) {
   }
 
   // Draft mode (before the invitation is saved on /create):
-  // Stores directly to R2 / local storage with standardized category serial filename.
+  // Stores directly to R2 / local storage with standardized category serial filename under the signed-in user.
   if (!key && draftUid) {
+    const user = await getSessionUser();
     const origFilename = (file.name || `photo.${magic.mime.split('/')[1] || 'jpg'}`).slice(0, 250);
     const stdFilename = formatSerialFilename(category, serialHint, origFilename);
-    const r2Key = buildR2MediaKey('draft', draftUid, category, stdFilename);
+    const r2Key = buildR2MediaKey(user?.id || 'draft', draftUid, category, stdFilename);
     await putObject(r2Key, input, magic.mime);
     const url = await presignGet(r2Key, 900);
     return json(

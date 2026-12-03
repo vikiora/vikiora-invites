@@ -1,4 +1,5 @@
 import { one, q } from '@/lib/db';
+import { getSessionUser } from '@/lib/auth';
 import { computeR2CleanupDate, isPhotoCategory } from '@/lib/photo-config';
 import { sanitizeConfig } from '@/lib/validate';
 import { createInvitation } from '@/lib/service';
@@ -28,12 +29,16 @@ type DraftAssignmentInput = {
 
 export async function POST(req: Request) {
   if (!rateLimit(`create:${clientIp(req)}`, 20, 3_600_000)) return err('Too many invitations. Please try later.', 429);
+  const user = await getSessionUser();
+  if (!user) return err('Please sign in before creating an invitation.', 401);
+
   const body = await req.json().catch(() => null);
   const { config, error } = sanitizeConfig(body?.config);
   if (!config) return err(error || 'Invalid details.');
-  const ownerName = typeof body?.ownerName === 'string' ? body.ownerName.trim().slice(0, 80) || null : null;
-  const ownerPhone = normalizePhone(body?.ownerPhone);
-  const inv = await createInvitation(config, ownerName, ownerPhone);
+  const ownerName =
+    (typeof body?.ownerName === 'string' ? body.ownerName.trim().slice(0, 80) : '') || user.displayName || null;
+  const ownerPhone = normalizePhone(body?.ownerPhone) || user.mobile || null;
+  const inv = await createInvitation(config, ownerName, ownerPhone, user.id);
 
   // Persist categorized draft photos & scene assignments created in Photo Manager before saving
   const draftMedia: DraftMediaInput[] = Array.isArray(body?.draftMedia) ? body.draftMedia.slice(0, 20) : [];

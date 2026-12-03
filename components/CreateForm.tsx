@@ -99,6 +99,8 @@ type CreateFormProps = {
   pricingEnabled?: boolean;
   templates: TemplateMeta[];
   templateHtmlById: Record<string, string>;
+  initialOwnerName?: string;
+  initialOwnerPhone?: string;
 };
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -110,6 +112,8 @@ export default function CreateForm({
   tracks,
   templates,
   templateHtmlById,
+  initialOwnerName = '',
+  initialOwnerPhone = '',
 }: CreateFormProps) {
   const router = useRouter();
   const { country: globalCountry, language: globalLanguage, contract: globalContract } = useLocale();
@@ -121,8 +125,8 @@ export default function CreateForm({
     open: false,
     required: 'gold',
   });
-  const [ownerName, setOwnerName] = useState('');
-  const [ownerPhone, setOwnerPhone] = useState('');
+  const [ownerName, setOwnerName] = useState(initialOwnerName);
+  const [ownerPhone, setOwnerPhone] = useState(initialOwnerPhone);
   const [loading, setLoading] = useState(!!editKey);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
