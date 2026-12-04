@@ -540,7 +540,7 @@ export default function CreateForm({
         <div>
           <h1 style={{ margin: 0 }}>{editKey ? 'Edit invitation' : 'Customize your invitation'}</h1>
           <p className="muted small" style={{ margin: '6px 0 0' }}>
-            Selected design: <strong>{tpl.name}</strong> · <strong>₹{tpl.priceInr}</strong> one-time ({tpl.includedPhotos} optional photos included)
+            Selected design: <strong>{tpl.name}</strong> · <strong>₹{tpl.priceInr}</strong> one-time
           </p>
         </div>
         <span className="pill ok" style={{ fontWeight: 700, fontSize: 14, padding: '6px 14px' }}>
@@ -552,18 +552,7 @@ export default function CreateForm({
       <div className="expiry-badge" data-expires-at={liveExpiresAt.toISOString()} style={{ marginTop: 14 }}>
         <span>🛡️ <b>Privacy-First Active Until:</b> {liveExpiresLabel}</span>
         <span className="muted small">({validityLabel} · auto-purges S3 media &amp; guest PII)</span>
-        <button
-          type="button"
-          className="btn small"
-          disabled={simulating}
-          onClick={simulateExpiry}
-          style={{ marginLeft: 'auto' }}
-          title="Run cleanup worker and simulate expired view"
-        >
-          {simulating ? 'Running…' : simulatedExpired ? 'Exit Expired Preview' : 'Simulate Expiry'}
-        </button>
       </div>
-      {simMsg && <div className="notice" style={{ marginTop: 10 }}>{simMsg}</div>}
       {!rescheduleCheck.ok && (
         <div className="notice bad" role="alert" style={{ marginTop: 10 }}>
           {rescheduleCheck.error}
@@ -589,7 +578,7 @@ export default function CreateForm({
                     <optgroup key={o.id} label={o.label}>
                       {list.map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.name} — ₹{t.priceInr} ({t.includedPhotos} photos included)
+                          {t.name} — ₹{t.priceInr}
                         </option>
                       ))}
                     </optgroup>

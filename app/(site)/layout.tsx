@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { BRAND } from '@/lib/brand';
 import { isPricingEnabled } from '@/lib/plans';
-import HeaderLocaleSwitcher from '@/components/HeaderLocaleSwitcher';
 import HeaderAuthMenu from '@/components/HeaderAuthMenu';
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -29,7 +28,6 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             <Link href="/templates">HTML Invites</Link>
             <Link href="/videos">Video Invites</Link>
             <Link href="/guides">Guides</Link>
-            <HeaderLocaleSwitcher />
             <HeaderAuthMenu />
             <Link href="/create" className="cta">Create Invite</Link>
           </nav>
