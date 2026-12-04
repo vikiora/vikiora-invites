@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import TemplateRenderer, { type TrackInfo } from './TemplateRenderer';
-import UpgradeModal from './UpgradeModal';
 import CelebrationConcluded from './CelebrationConcluded';
 import PersonalizeLocaleSection from './PersonalizeLocaleSection';
 import PhotoManager, { type MediaItem, type SceneAssignment } from './PhotoManager';
@@ -10,14 +9,13 @@ import { useLocale } from './LocaleProvider';
 import { OCCASIONS, isCoupleOccasion, type TemplateMeta } from '@/lib/occasions';
 import { PHOTO_CATEGORY_MAP, getTemplatePhotoProfile } from '@/lib/photo-config';
 import {
-  PLAN_ORDER,
-  canUseTemplateTier,
-  nextPhotoUpgradePlan,
+  ADDON_CATALOG,
+  INCLUDED_TEMPLATE_PHOTOS,
+  calculateInvitationTotal,
+  effectivePhotoLimit,
   normalizePlanId,
-  planConfig,
-  requiredPlanForTier,
+  resolveStoragePlanId,
 } from '@/lib/plans';
-import { usePlanCaps } from '@/lib/use-plan-caps';
 import {
   buildEventTitle,
   computeExpiresAt,
@@ -25,7 +23,7 @@ import {
   resolveLastEventDate,
   validateRescheduleWindow,
 } from '@/lib/expiry';
-import type { InviteConfig, PlanId } from '@/lib/types';
+import type { InviteAddons, InviteConfig, PlanId } from '@/lib/types';
 
 function blank(tpl: TemplateMeta): InviteConfig {
   const o = tpl.occasion;
@@ -121,10 +119,6 @@ export default function CreateForm({
   const startTpl = findTpl(initialTemplate) ?? templates[0];
   const [cfg, setCfg] = useState<InviteConfig>(() => blank(startTpl));
   const [plan, setPlan] = useState<PlanId>(initialPlan);
-  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; required: PlanId; reason?: string }>({
-    open: false,
-    required: 'gold',
-  });
   const [ownerName, setOwnerName] = useState(initialOwnerName);
   const [ownerPhone, setOwnerPhone] = useState(initialOwnerPhone);
   const [loading, setLoading] = useState(!!editKey);
@@ -145,31 +139,32 @@ export default function CreateForm({
   const [draftAssignments, setDraftAssignments] = useState<SceneAssignment[]>([]);
   const tpl = findTpl(cfg.template) ?? startTpl;
   const photoProfile = getTemplatePhotoProfile(cfg.template, cfg.occasion);
-  const planCaps = usePlanCaps(plan);
-  const p = planCaps.plan;
-  const templateLocked = !canUseTemplateTier(plan, tpl.tier);
-  const requiredTplPlan = requiredPlanForTier(tpl.tier);
+  const addons: InviteAddons = cfg.addons ?? {};
+  const maxPhotos = effectivePhotoLimit(addons);
+  const totals = calculateInvitationTotal({ templatePriceInr: tpl.priceInr, addons });
+  const effectiveStoragePlan = resolveStoragePlanId(addons);
+  const validityLabel = addons.extraPhotos || addons.videoBundle ? 'Event Date + 60 days' : 'Event Date + 30 days';
 
   const lastEventDate = resolveLastEventDate(cfg);
-  const liveExpiresAt = computeExpiresAt({ planId: plan, lastEventDate });
+  const liveExpiresAt = computeExpiresAt({ planId: effectiveStoragePlan, lastEventDate });
   const liveExpiresLabel = formatExpiryDate(liveExpiresAt);
   const rescheduleCheck = validateRescheduleWindow(originalPublishedDate, lastEventDate);
 
-  const openUpgrade = (required: PlanId, reason?: string) => setUpgradeModal({ open: true, required, reason });
-  const activatePlan = (next: PlanId) => {
-    setPlan(next);
-    try { localStorage.setItem('vikiora-test-plan', next); } catch { /* ignore */ }
+  const toggleAddon = (key: 'extraPhotos' | 'guestList' | 'videoBundle') => {
+    setCfg((c) => ({
+      ...c,
+      addons: {
+        ...(c.addons ?? {}),
+        [key]: !c.addons?.[key],
+      },
+    }));
   };
 
   useEffect(() => {
     try {
       setSaved(JSON.parse(localStorage.getItem('my-invitations') || '[]'));
-      if (!editKey && initialPlan === 'free') {
-        const stored = localStorage.getItem('vikiora-test-plan');
-        if (stored) setPlan(normalizePlanId(stored));
-      }
     } catch { /* storage blocked */ }
-  }, [editKey, initialPlan]);
+  }, []);
 
   // Keep new invitations synced with global Country & Language selector without resetting template or form fields
   useEffect(() => {
@@ -220,15 +215,14 @@ export default function CreateForm({
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
-    if (p.maxPhotos === 0) {
-      openUpgrade('silver', `Unlock up to ${planConfig.silver.maxPhotos} photos with ${planConfig.silver.name} (${planConfig.silver.priceLabel})`);
-      return;
-    }
     setError('');
-    const room = p.maxPhotos - cfg.photos.length;
+    const room = maxPhotos - cfg.photos.length;
     if (room <= 0) {
-      const next = nextPhotoUpgradePlan(plan);
-      if (next) openUpgrade(next, `Photo limit reached (${p.maxPhotos}/${p.maxPhotos}). Upgrade to ${planConfig[next].name} for up to ${planConfig[next].maxPhotos} photos.`);
+      setError(
+        addons.extraPhotos
+          ? `Photo limit reached (${maxPhotos}/${maxPhotos}).`
+          : `Included photo limit reached (${maxPhotos}/${maxPhotos}). Enable the +20 Extra Photos add-on (₹${ADDON_CATALOG.extraPhotos.price}) below for up to ${ADDON_CATALOG.extraPhotos.totalPhotos} photos.`,
+      );
       return;
     }
     const list = Array.from(files).slice(0, room);
@@ -242,7 +236,7 @@ export default function CreateForm({
         const r = await fetch('/api/upload', { method: 'POST', body: fd });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'Upload failed.');
-        setCfg((c) => ({ ...c, photos: [...c.photos, d.url].slice(0, p.maxPhotos) }));
+        setCfg((c) => ({ ...c, photos: [...c.photos, d.url].slice(0, maxPhotos) }));
       } catch (e) { setError(e instanceof Error ? e.message : 'Upload failed.'); }
       setUploading((n) => n - 1);
     }
@@ -250,10 +244,6 @@ export default function CreateForm({
 
   async function addVideo(file: File | undefined) {
     if (!file) return;
-    if (!p.allowVideo) {
-      openUpgrade('platinum', `Unlock Custom Video Upload with ${planConfig.platinum.name} (${planConfig.platinum.priceLabel})`);
-      return;
-    }
     const isMp4 = file.type === 'video/mp4' || /\.mp4$/i.test(file.name);
     if (!isMp4) {
       setVideoMsg('Please choose an .mp4 video file.');
@@ -311,10 +301,6 @@ export default function CreateForm({
       setError(rescheduleCheck.error);
       return;
     }
-    if (templateLocked) {
-      openUpgrade(requiredTplPlan, `Unlock "${tpl.name}" with ${planConfig[requiredTplPlan].name} (${planConfig[requiredTplPlan].priceLabel}) to publish & share.`);
-      return;
-    }
     setError(''); setSaving(true);
     try {
       const payload = editKey
@@ -337,20 +323,11 @@ export default function CreateForm({
 
   const frame = (
     <>
-      {templateLocked && (
-        <div className="notice" style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span>
-            <strong>Live Preview Only:</strong> Unlock with <b>{planConfig[requiredTplPlan].name} ({planConfig[requiredTplPlan].priceLabel})</b> to publish.
-          </span>
-          <button
-            type="button"
-            className="btn small primary"
-            onClick={() => openUpgrade(requiredTplPlan, `Unlock "${tpl.name}" with ${planConfig[requiredTplPlan].name} (${planConfig[requiredTplPlan].priceLabel})`)}
-          >
-            Unlock
-          </button>
-        </div>
-      )}
+      <div className="notice" style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span>
+          <strong>Free Live Preview</strong> · {tpl.name} is <b>₹{tpl.priceInr}</b> one-time ({tpl.includedPhotos} photos included)
+        </span>
+      </div>
       <div className="frame"><div className="frame-scroll" style={{ overflow: simulatedExpired ? 'auto' : 'hidden' }}>
         {simulatedExpired ? (
           <CelebrationConcluded eventTitle={buildEventTitle(cfg)} />
@@ -358,7 +335,7 @@ export default function CreateForm({
           <TemplateRenderer
             rawHtml={templateHtmlById[tpl.id] || ''}
             config={cfg}
-            plan={plan}
+            plan={effectiveStoragePlan}
             slug="preview"
             guest={null}
             mode="preview"
@@ -370,7 +347,7 @@ export default function CreateForm({
       </div></div>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
         <span className="frame-note" style={{ margin: 0 }}>
-          {simulatedExpired ? 'Showing Expired View.' : 'Sample text shows where a field is empty.'}
+          {simulatedExpired ? 'Showing Expired View.' : 'Customize freely — pay once only when ready.'}
         </span>
         {simulatedExpired ? (
           <button type="button" className="btn small" onClick={() => setSimulatedExpired(false)}>Back to Active Preview</button>
@@ -385,61 +362,35 @@ export default function CreateForm({
   const isBirthday = cfg.occasion === 'birthday';
   const isWedding = cfg.occasion === 'wedding';
   const isCouple = isCoupleOccasion(cfg.occasion);
-  const nextPhotoPlan = nextPhotoUpgradePlan(plan);
-  const photoCapReached = p.maxPhotos > 0 && cfg.photos.length >= p.maxPhotos;
 
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <h1 style={{ margin: 0 }}>{editKey ? 'Edit invitation' : 'Create your invitation'}</h1>
-        <button type="button" className="btn small primary" onClick={() => openUpgrade(plan === 'platinum' ? 'platinum' : 'gold')}>
-          Upgrade Plan
-        </button>
-      </div>
-
-      {/* Developer / Testing Plan Switcher */}
-      <div className="tpm-bar" role="region" aria-label="Test Plan Mode">
-        <div className="tpm-left">
-          <span className="tpm-label">Test Plan Mode</span>
-          <div className="tpm-pills" role="tablist" aria-label="Switch active Event Pass">
-            {PLAN_ORDER.map((id) => {
-              const item = planConfig[id];
-              const on = plan === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  className={`tpm-pill ${on ? 'on' : ''}`}
-                  onClick={() => activatePlan(id)}
-                >
-                  {item.shortName} {item.price > 0 ? item.priceLabel : ''}
-                </button>
-              );
-            })}
-          </div>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <h1 style={{ margin: 0 }}>{editKey ? 'Edit invitation' : 'Customize your invitation'}</h1>
+          <p className="muted small" style={{ margin: '4px 0 0' }}>
+            Free live preview &amp; customization before payment · Selected design: <strong>{tpl.name} (₹{tpl.priceInr} one-time)</strong>
+          </p>
         </div>
-        <div className="tpm-caps" data-max-guests={planCaps.maxGuests} data-api-quota={planCaps.autoApiQuota}>
-          <span>Max <b>{planCaps.maxGuests}</b> guests</span>
-          <span><b>{p.maxPhotos}</b> photos</span>
-          <span><b>{planCaps.autoApiQuota}</b> API blasts</span>
-          <button
-            type="button"
-            className="btn small"
-            disabled={simulating}
-            onClick={simulateExpiry}
-            title="Run cleanup worker and simulate expired view"
-          >
-            {simulating ? 'Running…' : simulatedExpired ? 'Exit Expired Preview' : 'Simulate Expiry / Run Cleanup'}
-          </button>
-        </div>
+        <span className="pill ok" style={{ fontWeight: 700, fontSize: 14 }}>
+          Total: ₹{totals.total} One-Time
+        </span>
       </div>
 
       {/* Privacy-First Expiry Badge */}
-      <div className="expiry-badge" data-expires-at={liveExpiresAt.toISOString()}>
+      <div className="expiry-badge" data-expires-at={liveExpiresAt.toISOString()} style={{ marginTop: 14 }}>
         <span>🛡️ <b>Privacy-First Active Until:</b> {liveExpiresLabel}</span>
-        <span className="muted small">({p.expiryLabel} · auto-purges S3 media &amp; guest PII)</span>
+        <span className="muted small">({validityLabel} · auto-purges S3 media &amp; guest PII)</span>
+        <button
+          type="button"
+          className="btn small"
+          disabled={simulating}
+          onClick={simulateExpiry}
+          style={{ marginLeft: 'auto' }}
+          title="Run cleanup worker and simulate expired view"
+        >
+          {simulating ? 'Running…' : simulatedExpired ? 'Exit Expired Preview' : 'Simulate Expiry'}
+        </button>
       </div>
       {simMsg && <div className="notice" style={{ marginTop: 10 }}>{simMsg}</div>}
       {!rescheduleCheck.ok && (
@@ -467,7 +418,7 @@ export default function CreateForm({
                     <optgroup key={o.id} label={o.label}>
                       {list.map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.name} ({planConfig[requiredPlanForTier(t.tier)].shortName}{!canUseTemplateTier(plan, t.tier) ? ' · Locked' : ''})
+                          {t.name} — ₹{t.priceInr} ({t.includedPhotos} photos included)
                         </option>
                       ))}
                     </optgroup>
@@ -534,7 +485,7 @@ export default function CreateForm({
             <p className="muted small" style={{ margin: 0 }}>
               {isBirthday || cfg.occasion === 'anniversary'
                 ? 'One event is enough.'
-                : `You can add up to ${p.maxEvents} events.`}
+                : 'You can add up to 10 events.'}
             </p>
             {cfg.events.map((ev, i) => (
               <div className="evt" key={i}>
@@ -566,113 +517,76 @@ export default function CreateForm({
                   Organize portraits in separate optional categories (Bride, Groom, Parents, Couple, Family) with automatic serial naming &amp; scene assignment.
                 </p>
               </div>
-              {p.maxPhotos > 0 ? (
-                <span className="pill ok" data-photo-counter="true">
-                  {draftMedia.length > 0 ? `${draftMedia.length} organized` : `${cfg.photos.length} uploaded`} · Optional
-                </span>
-              ) : (
-                <span className="pill warn">Locked on Free</span>
-              )}
+              <span className="pill ok" data-photo-counter="true">
+                {draftMedia.length > 0 ? draftMedia.length : cfg.photos.length}/{maxPhotos} photos included
+              </span>
             </div>
 
-            {p.maxPhotos === 0 ? (
-              <div className="gate-lock" style={{ marginTop: 12 }}>
-                <div>
-                  <strong>Unlock Categorized Photo Manager with {planConfig.silver.name} ({planConfig.silver.priceLabel})</strong>
-                  <p className="muted small" style={{ margin: '4px 0 0' }}>Custom photo uploads are disabled on Free Preview. You can still publish cleanly with 0 photos.</p>
+            <div className="pm-launcher">
+              <div className="pm-cat-chips">
+                {photoProfile.categories.map((catId) => {
+                  const spec = PHOTO_CATEGORY_MAP[catId];
+                  const max = photoProfile.maxPerCategory[catId] ?? spec.max;
+                  const count = draftMedia.filter((m) => m.category === catId).length;
+                  return (
+                    <span className={`pm-cat-chip ${count > 0 ? 'has' : ''}`} key={catId}>
+                      {spec.shortLabel} <b>{count}/{max}</b>
+                    </span>
+                  );
+                })}
+              </div>
+
+              {draftMedia.length > 0 && (
+                <div className="thumbs" style={{ marginTop: 10 }}>
+                  {draftMedia.map((m) => (
+                    <div className="thumb" key={m.id} title={`${m.stdFilename} (${m.origFilename})`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={m.url} alt={m.stdFilename} />
+                    </div>
+                  ))}
                 </div>
+              )}
+
+              <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span className="muted small">
+                  {INCLUDED_TEMPLATE_PHOTOS} photos included in ₹{tpl.priceInr} base price
+                  {addons.extraPhotos
+                    ? ` · Extra Photo Pack active (${maxPhotos} max)`
+                    : ` · Need more? Add +${ADDON_CATALOG.extraPhotos.extraPhotos} photos (${ADDON_CATALOG.extraPhotos.priceLabel}) below.`}
+                </span>
                 <button
                   type="button"
-                  className="btn small primary"
-                  onClick={() => openUpgrade('silver', `Unlock Photo Manager with ${planConfig.silver.name} (${planConfig.silver.priceLabel})`)}
+                  className="btn primary small"
+                  onClick={() => setPhotoModalOpen(true)}
                 >
-                  Unlock with Silver Pass
+                  {draftMedia.length > 0 || cfg.photos.length > 0 ? 'Manage Photos & Scenes →' : 'Open Photo Manager →'}
                 </button>
               </div>
-            ) : (
-              <div className="pm-launcher">
-                <div className="pm-cat-chips">
-                  {photoProfile.categories.map((catId) => {
-                    const spec = PHOTO_CATEGORY_MAP[catId];
-                    const max = photoProfile.maxPerCategory[catId] ?? spec.max;
-                    const count = draftMedia.filter((m) => m.category === catId).length;
-                    return (
-                      <span className={`pm-cat-chip ${count > 0 ? 'has' : ''}`} key={catId}>
-                        {spec.shortLabel} <b>{count}/{max}</b>
-                      </span>
-                    );
-                  })}
-                </div>
-
-                {draftMedia.length > 0 && (
-                  <div className="thumbs" style={{ marginTop: 10 }}>
-                    {draftMedia.map((m) => (
-                      <div className="thumb" key={m.id} title={`${m.stdFilename} (${m.origFilename})`}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={m.url} alt={m.stdFilename} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span className="muted small">
-                    Every category is 100% optional — upload 0 photos or pick photos per section &amp; scene.
-                  </span>
-                  <button
-                    type="button"
-                    className="btn primary small"
-                    onClick={() => setPhotoModalOpen(true)}
-                  >
-                    {draftMedia.length > 0 || cfg.photos.length > 0 ? 'Manage Photos & Scenes →' : 'Open Photo Manager →'}
-                  </button>
-                </div>
-              </div>
-            )}
+            </div>
           </div>
 
           <div className="panel">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0 }}>Custom MP4 Video &amp; Music</h3>
-              <span className={`pill ${p.allowVideo ? 'ok' : 'warn'}`}>
-                {p.allowVideo ? 'Platinum Unlocked' : 'Platinum Feature'}
-              </span>
+              <span className="pill ok">Included in Preview</span>
             </div>
 
-            {p.allowVideo ? (
-              <>
-                <div className="field">
-                  <label htmlFor="vid">Custom MP4 video <span className="hint">(.mp4 only, up to 50 MB)</span></label>
-                  <input id="vid" type="file" accept="video/mp4,.mp4" onChange={(e) => addVideo(e.target.files?.[0])} />
-                </div>
-                {cfg.video && (
-                  <p className="small">
-                    Video attached to invitation preview.{' '}
-                    <button type="button" className="btn small" onClick={() => set('video', null)}>Remove video</button>
-                  </p>
-                )}
-                {videoMsg && <p className="muted small">{videoMsg}</p>}
-              </>
-            ) : (
-              <div className="gate-lock">
-                <div>
-                  <strong>Unlock Custom Video Upload with {planConfig.platinum.name} ({planConfig.platinum.priceLabel})</strong>
-                  <p className="muted small" style={{ margin: '4px 0 0' }}>Upload your own MP4 invitation video (up to 50 MB) directly into your invitation.</p>
-                </div>
-                <button
-                  type="button"
-                  className="btn small primary"
-                  onClick={() => openUpgrade('platinum', `Unlock Custom MP4 Video Upload with ${planConfig.platinum.name} (${planConfig.platinum.priceLabel})`)}
-                >
-                  Unlock with Platinum
-                </button>
-              </div>
+            <div className="field">
+              <label htmlFor="vid">Custom MP4 video <span className="hint">(optional · .mp4 only, up to 50 MB)</span></label>
+              <input id="vid" type="file" accept="video/mp4,.mp4" onChange={(e) => addVideo(e.target.files?.[0])} />
+            </div>
+            {cfg.video && (
+              <p className="small">
+                Video attached to invitation preview.{' '}
+                <button type="button" className="btn small" onClick={() => set('video', null)}>Remove video</button>
+              </p>
             )}
+            {videoMsg && <p className="muted small">{videoMsg}</p>}
 
             {tracks.length > 0 && (
               <div className="field">
-                <label htmlFor="music">Background music <span className="hint">(Gold &amp; Platinum)</span></label>
-                <select id="music" disabled={!p.allowMusic} value={cfg.music ?? ''} onChange={(e) => set('music', e.target.value || null)}>
+                <label htmlFor="music">Background music <span className="hint">(included with template)</span></label>
+                <select id="music" value={cfg.music ?? ''} onChange={(e) => set('music', e.target.value || null)}>
                   <option value="">No music</option>{tracks.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
                 </select>
               </div>
@@ -697,27 +611,158 @@ export default function CreateForm({
             </div>
           </div>
 
-          {error && <div className="notice bad" role="alert" style={{ marginTop: 16 }}>{error}</div>}
-          {templateLocked && (
-            <div className="gate-lock" style={{ marginTop: 16 }}>
-              <div>
-                <strong>Unlock with {planConfig[requiredTplPlan].name} ({planConfig[requiredTplPlan].priceLabel})</strong>
-                <p className="muted small" style={{ margin: '2px 0 0' }}>
-                  You can preview &ldquo;{tpl.name}&rdquo; freely. Activate {planConfig[requiredTplPlan].name} to publish &amp; share.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn small primary"
-                onClick={() => openUpgrade(requiredTplPlan, `Unlock "${tpl.name}" with ${planConfig[requiredTplPlan].name} (${planConfig[requiredTplPlan].priceLabel})`)}
-              >
-                Unlock Now
-              </button>
+          {/* Transparent One-Time Order Summary & Optional Add-Ons */}
+          <div className="panel" style={{ borderColor: 'rgba(184, 137, 58, 0.45)', background: '#fffcf6' }}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h3 style={{ margin: 0 }}>Selected Invitation &amp; Optional Add-Ons</h3>
+              <span className="pill ok">Pay Once · No Subscription</span>
             </div>
-          )}
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: '#ffffff',
+                border: '1px solid rgba(0,0,0,0.08)',
+                marginBottom: 10,
+              }}
+            >
+              <div>
+                <strong>{tpl.name}</strong>
+                <div className="muted small">
+                  Ad-free live link · Unlimited views · {tpl.includedPhotos} photos included · Maps, Music &amp; Open RSVP
+                </div>
+              </div>
+              <strong style={{ fontSize: 16 }}>₹{tpl.priceInr}</strong>
+            </div>
+
+            <div style={{ display: 'grid', gap: 8 }}>
+              <label
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: addons.videoBundle ? '#fdf2f5' : '#ffffff',
+                  border: addons.videoBundle ? '1px solid rgba(125,31,61,0.4)' : '1px solid rgba(0,0,0,0.08)',
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(addons.videoBundle)}
+                    onChange={() => toggleAddon('videoBundle')}
+                    style={{ marginTop: 3, width: 'auto' }}
+                  />
+                  <span>
+                    <strong>{ADDON_CATALOG.videoBundle.name}</strong>{' '}
+                    <span className="pill warn" style={{ fontSize: 11 }}>{ADDON_CATALOG.videoBundle.badge}</span>
+                    <span className="muted small" style={{ display: 'block' }}>
+                      {ADDON_CATALOG.videoBundle.description}
+                    </span>
+                  </span>
+                </span>
+                <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <strong>+{ADDON_CATALOG.videoBundle.priceLabel}</strong>
+                  <span className="muted small" style={{ display: 'block', textDecoration: 'line-through' }}>
+                    ₹{ADDON_CATALOG.videoBundle.regularPrice}
+                  </span>
+                </span>
+              </label>
+
+              <label
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: addons.guestList ? '#fdf9ee' : '#ffffff',
+                  border: addons.guestList ? '1px solid rgba(184,137,58,0.5)' : '1px solid rgba(0,0,0,0.08)',
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(addons.guestList)}
+                    onChange={() => toggleAddon('guestList')}
+                    style={{ marginTop: 3, width: 'auto' }}
+                  />
+                  <span>
+                    <strong>{ADDON_CATALOG.guestList.name}</strong>
+                    <span className="muted small" style={{ display: 'block' }}>
+                      {ADDON_CATALOG.guestList.description}
+                    </span>
+                  </span>
+                </span>
+                <strong style={{ whiteSpace: 'nowrap' }}>+{ADDON_CATALOG.guestList.priceLabel}</strong>
+              </label>
+
+              <label
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: addons.extraPhotos ? '#fdf9ee' : '#ffffff',
+                  border: addons.extraPhotos ? '1px solid rgba(184,137,58,0.5)' : '1px solid rgba(0,0,0,0.08)',
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(addons.extraPhotos)}
+                    onChange={() => toggleAddon('extraPhotos')}
+                    style={{ marginTop: 3, width: 'auto' }}
+                  />
+                  <span>
+                    <strong>{ADDON_CATALOG.extraPhotos.name} ({ADDON_CATALOG.extraPhotos.shortName})</strong>
+                    <span className="muted small" style={{ display: 'block' }}>
+                      {ADDON_CATALOG.extraPhotos.description}
+                    </span>
+                  </span>
+                </span>
+                <strong style={{ whiteSpace: 'nowrap' }}>+{ADDON_CATALOG.extraPhotos.priceLabel}</strong>
+              </label>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginTop: 14,
+                paddingTop: 12,
+                borderTop: '1px solid rgba(0,0,0,0.08)',
+              }}
+            >
+              <div>
+                <strong>One-Time Total</strong>
+                {totals.savings > 0 && (
+                  <span className="muted small" style={{ marginLeft: 8, color: '#1b6b43' }}>
+                    You save ₹{totals.savings} with bundle!
+                  </span>
+                )}
+              </div>
+              <strong style={{ fontSize: 22 }}>₹{totals.total}</strong>
+            </div>
+          </div>
+
+          {error && <div className="notice bad" role="alert" style={{ marginTop: 16 }}>{error}</div>}
           <div className="row" style={{ marginTop: 18 }}>
             <button className="btn primary" type="submit" disabled={saving || uploading > 0 || !rescheduleCheck.ok}>
-              {saving ? 'Saving…' : templateLocked ? `Unlock with ${planConfig[requiredTplPlan].name}` : 'Proceed to Send Invitations'}
+              {saving ? 'Saving…' : editKey ? 'Save Changes' : `Save & Continue — ₹${totals.total}`}
             </button>
             <button type="button" className="btn mobile-preview-btn" onClick={() => setShowPreview(true)}>Preview</button>
           </div>
@@ -765,7 +810,7 @@ export default function CreateForm({
                 )
                   .map((m) => m.publicUrl || m.url)
                   .filter((u, idx, arr) => !!u && arr.indexOf(u) === idx);
-                set('photos', orderedUrls.slice(0, Math.max(12, p.maxPhotos)));
+                set('photos', orderedUrls.slice(0, maxPhotos));
               }}
               onSavedSync={(nextMedia, nextAssign) => {
                 setDraftMedia(nextMedia);
@@ -779,22 +824,13 @@ export default function CreateForm({
                 )
                   .map((m) => m.publicUrl || m.url)
                   .filter((u, idx, arr) => !!u && arr.indexOf(u) === idx);
-                set('photos', orderedUrls.slice(0, Math.max(12, p.maxPhotos)));
+                set('photos', orderedUrls.slice(0, maxPhotos));
               }}
               onClose={() => setPhotoModalOpen(false)}
             />
           </div>
         </div>
       )}
-
-      <UpgradeModal
-        open={upgradeModal.open}
-        currentPlan={plan}
-        requiredPlan={upgradeModal.required}
-        reason={upgradeModal.reason}
-        onClose={() => setUpgradeModal((m) => ({ ...m, open: false }))}
-        onActivatePlan={activatePlan}
-      />
     </>
   );
 }

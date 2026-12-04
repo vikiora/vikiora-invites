@@ -13,6 +13,18 @@ export type { TemplateMeta, TemplateRecord, TemplateTier };
 
 const TEMPLATES_DIR = join(process.cwd(), 'data', 'templates');
 const TIERS: TemplateTier[] = ['free', 'silver', 'gold', 'platinum'];
+const DEFAULT_INCLUDED_PHOTOS = 5;
+
+function defaultTemplatePrice(occasion: Occasion, tier: TemplateTier): number {
+  if (tier === 'platinum') return 249;
+  if (occasion === 'wedding') {
+    if (tier === 'gold') return 199;
+    if (tier === 'silver') return 199;
+    return 149;
+  }
+  if (occasion === 'anniversary' || occasion === 'engagement') return 149;
+  return 99;
+}
 
 function parseHeader(fileName: string, html: string): TemplateRecord | null {
   const match = html.match(/^\s*<!--([\s\S]*?)-->/);
@@ -37,11 +49,22 @@ function parseHeader(fileName: string, html: string): TemplateRecord | null {
     .map((c) => c.trim())
     .filter((c) => /^#[0-9a-f]{3,8}$/i.test(c));
 
+  const parsedPrice = fields.price ? Number(fields.price) : NaN;
+  const priceInr = Number.isFinite(parsedPrice) && parsedPrice > 0
+    ? Math.round(parsedPrice)
+    : defaultTemplatePrice(occasion, tier);
+  const parsedPhotos = fields.photos ? Number(fields.photos) : NaN;
+  const includedPhotos = Number.isFinite(parsedPhotos) && parsedPhotos > 0
+    ? Math.round(parsedPhotos)
+    : DEFAULT_INCLUDED_PHOTOS;
+
   return {
     id,
     name,
     occasion,
     tier,
+    priceInr,
+    includedPhotos,
     description,
     colors: colors.length ? colors : ['#7d1f3d', '#b8893a', '#fffaf3'],
     html,
@@ -83,8 +106,8 @@ export function getAllTemplateRecords(): TemplateRecord[] {
 }
 
 export function getTemplates(): TemplateMeta[] {
-  return loadAll().map(({ id, name, occasion, tier, description, colors }) => ({
-    id, name, occasion, tier, description, colors,
+  return loadAll().map(({ id, name, occasion, tier, priceInr, includedPhotos, description, colors }) => ({
+    id, name, occasion, tier, priceInr, includedPhotos, description, colors,
   }));
 }
 

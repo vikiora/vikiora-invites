@@ -2,8 +2,13 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PLANS, PLAN_ORDER, planPrice, upgradePrice } from '@/lib/plans';
-import type { Occasion, PlanId } from '@/lib/types';
+import {
+  ADDON_CATALOG,
+  PLANS,
+  calculateInvitationTotal,
+  isGuestListUnlocked,
+} from '@/lib/plans';
+import type { InviteAddons, Occasion, PlanId } from '@/lib/types';
 import GuestManager from './GuestManager';
 
 export type GuestLine = {
@@ -31,7 +36,9 @@ export type OtherReply = { id: string; name: string; reply: string; people: numb
 type Stats = { guests: number; openedGuests: number; views: number; yes: number; yesPeople: number; no: number; maybe: number };
 
 type Props = {
-  manageKey: string; isNew: boolean; slug: string; plan: PlanId; pricingEnabled: boolean; occasion: Occasion; title: string; eventTitle: string; eventDate: string; eventFunctions: string[]; eventName: string;
+  manageKey: string; isNew: boolean; slug: string; plan: PlanId; pricingEnabled: boolean;
+  templateName: string; templatePriceInr: number; addons: InviteAddons;
+  occasion: Occasion; title: string; eventTitle: string; eventDate: string; eventFunctions: string[]; eventName: string;
   inviteUrl: string; qr: string; guests: GuestLine[]; selfAdded: GuestLine[]; others: OtherReply[]; stats: Stats; payMode: 'mock' | 'razorpay' | 'off'; adNode: ReactNode;
 };
 
@@ -51,6 +58,24 @@ export default function Dashboard(p: Props) {
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [selectedAddons, setSelectedAddons] = useState<InviteAddons>({
+    extraPhotos: Boolean(p.addons?.extraPhotos),
+    guestList: Boolean(p.addons?.guestList),
+    videoBundle: Boolean(p.addons?.videoBundle),
+  });
+
+  const toggleAddon = (k: 'extraPhotos' | 'guestList' | 'videoBundle') => {
+    // Already-purchased add-ons stay locked on
+    if (p.plan !== 'free' && p.addons?.[k]) return;
+    setSelectedAddons((prev) => ({ ...prev, [k]: !prev[k] }));
+  };
+
+  const currentTotals = calculateInvitationTotal({ templatePriceInr: p.templatePriceInr, addons: p.addons });
+  const nextTotals = calculateInvitationTotal({ templatePriceInr: p.templatePriceInr, addons: selectedAddons });
+  const dueRupees = p.plan === 'free' ? nextTotals.total : Math.max(0, nextTotals.total - currentTotals.total);
+  const hasAvailableAddons = !p.addons?.extraPhotos || !p.addons?.guestList || !p.addons?.videoBundle;
+  const showCheckoutPanel = p.pricingEnabled && (p.plan === 'free' || hasAvailableAddons);
+  const guestListReady = !p.pricingEnabled || isGuestListUnlocked(p.plan, p.addons);
 
   const flash = async (k: string, text: string) => { if (await copy(text)) { setCopied(k); setTimeout(() => setCopied(''), 1500); } };
 
@@ -61,13 +86,14 @@ export default function Dashboard(p: Props) {
     return d;
   }
 
-  async function pay(target: PlanId) {
+  async function paySelected() {
+    if (dueRupees <= 0) return;
     setErr(''); setOk(''); setBusy(true);
     try {
-      const o = await post('/api/pay/order', { key: p.manageKey, plan: target });
+      const o = await post('/api/pay/order', { key: p.manageKey, addons: selectedAddons });
       if (o.mode === 'mock') {
         await post('/api/pay/mock', { paymentId: o.paymentId });
-        setOk(`Test mode: ${PLANS[target].name} plan unlocked without payment.`); refresh();
+        setOk(`Test mode: ₹${o.amount} unlocked without payment.`); refresh();
       } else {
         await new Promise<void>((resolve, reject) => {
           if ((window as any).Razorpay) return resolve();
@@ -76,11 +102,11 @@ export default function Dashboard(p: Props) {
           document.body.appendChild(s);
         });
         const rz = new (window as any).Razorpay({
-          key: o.keyId, order_id: o.orderId, amount: o.amount, currency: 'INR', name: 'Invitation plan', description: o.label,
+          key: o.keyId, order_id: o.orderId, amount: o.amount, currency: 'INR', name: p.templateName, description: o.label,
           handler: async (res: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
             try {
               await post('/api/pay/verify', { orderId: res.razorpay_order_id, paymentId: res.razorpay_payment_id, signature: res.razorpay_signature });
-              setOk('Payment received. Your plan is unlocked.'); refresh();
+              setOk('Payment received. Your invitation & add-ons are unlocked.'); refresh();
             } catch (e) { setErr(e instanceof Error ? e.message : 'Payment could not be verified. If money was deducted, it will unlock shortly.'); }
           },
           theme: { color: '#7d1f3d' },
@@ -99,13 +125,16 @@ export default function Dashboard(p: Props) {
 
   const manageUrl = typeof window !== 'undefined' ? window.location.origin + `/manage/${p.manageKey}` : `/manage/${p.manageKey}`;
   const shareText = `You are invited: ${p.inviteUrl}`;
-  const upgrades = p.pricingEnabled ? PLAN_ORDER.filter((id) => PLAN_ORDER.indexOf(id) > PLAN_ORDER.indexOf(p.plan)) : [];
 
   return (
     <>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <div><div className="eyebrow">Manage invitation</div><h1 style={{ marginBottom: 0 }}>{p.title}</h1></div>
-        {p.pricingEnabled && <span className="pill">{plan.name} plan</span>}
+        {p.pricingEnabled && (
+          <span className="pill">
+            {p.plan === 'free' ? `Preview · ₹${p.templatePriceInr} to Publish` : `${p.templateName} · Paid`}
+          </span>
+        )}
       </div>
 
       {p.isNew && (
@@ -138,29 +167,82 @@ export default function Dashboard(p: Props) {
         <div className="linkbox" style={{ marginTop: 14 }}><span style={{ flex: 1 }}><b>Your private management link:</b> {manageUrl}</span><button className="btn small" onClick={() => flash('mng', manageUrl)}>{copied === 'mng' ? 'Copied' : 'Copy'}</button></div>
       </div>
 
-      {upgrades.length > 0 && (
-        <div className="panel">
-          <h3>{p.plan === 'free' ? 'Unlock more' : 'Upgrade'}</h3>
-          {p.payMode === 'mock' && <div className="notice" style={{ marginBottom: 12 }}>Test mode. Buttons unlock plans without taking money.</div>}
+      {showCheckoutPanel && (
+        <div className="panel" style={{ borderColor: 'rgba(184, 137, 58, 0.45)', background: '#fffcf6' }}>
+          <h3>{p.plan === 'free' ? `Publish ${p.templateName} (₹${p.templatePriceInr} One-Time)` : 'Optional Add-Ons'}</h3>
+          {p.payMode === 'mock' && <div className="notice" style={{ marginBottom: 12 }}>Test mode. Checkout unlocks items without taking money.</div>}
           {p.payMode === 'off' && <div className="notice" style={{ marginBottom: 12 }}>Payments are not switched on yet.</div>}
-          <div className="plans" style={{ marginTop: 0 }}>
-            {upgrades.map((id) => (
-              <div className="plan" key={id}>
-                <b>{PLANS[id].name}</b>
-                <div className="price">₹{upgradePrice(p.plan, id, p.occasion)}{p.plan !== 'free' && <small> (of ₹{planPrice(id, p.occasion)})</small>}</div>
-                <span className="muted small">{PLANS[id].blurb}</span>
-                <button className="btn primary small" disabled={busy || p.payMode === 'off'} onClick={() => pay(id)}>Pay by UPI</button>
-              </div>
-            ))}
+
+          <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+            {(!p.addons?.videoBundle || p.plan === 'free') && (
+              <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, background: '#fff', border: '1px solid rgba(0,0,0,0.08)', cursor: 'pointer' }}>
+                <span style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <input type="checkbox" checked={Boolean(selectedAddons.videoBundle)} onChange={() => toggleAddon('videoBundle')} style={{ marginTop: 3, width: 'auto' }} />
+                  <span>
+                    <strong>{ADDON_CATALOG.videoBundle.name}</strong> <span className="pill warn" style={{ fontSize: 11 }}>{ADDON_CATALOG.videoBundle.badge}</span>
+                    <span className="muted small" style={{ display: 'block' }}>{ADDON_CATALOG.videoBundle.description}</span>
+                  </span>
+                </span>
+                <strong>+{ADDON_CATALOG.videoBundle.priceLabel}</strong>
+              </label>
+            )}
+            {(!p.addons?.guestList || p.plan === 'free') && (
+              <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, background: '#fff', border: '1px solid rgba(0,0,0,0.08)', cursor: 'pointer' }}>
+                <span style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <input type="checkbox" checked={Boolean(selectedAddons.guestList)} onChange={() => toggleAddon('guestList')} style={{ marginTop: 3, width: 'auto' }} />
+                  <span>
+                    <strong>{ADDON_CATALOG.guestList.name}</strong>
+                    <span className="muted small" style={{ display: 'block' }}>{ADDON_CATALOG.guestList.description}</span>
+                  </span>
+                </span>
+                <strong>+{ADDON_CATALOG.guestList.priceLabel}</strong>
+              </label>
+            )}
+            {(!p.addons?.extraPhotos || p.plan === 'free') && (
+              <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, background: '#fff', border: '1px solid rgba(0,0,0,0.08)', cursor: 'pointer' }}>
+                <span style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <input type="checkbox" checked={Boolean(selectedAddons.extraPhotos)} onChange={() => toggleAddon('extraPhotos')} style={{ marginTop: 3, width: 'auto' }} />
+                  <span>
+                    <strong>{ADDON_CATALOG.extraPhotos.name} ({ADDON_CATALOG.extraPhotos.shortName})</strong>
+                    <span className="muted small" style={{ display: 'block' }}>{ADDON_CATALOG.extraPhotos.description}</span>
+                  </span>
+                </span>
+                <strong>+{ADDON_CATALOG.extraPhotos.priceLabel}</strong>
+              </label>
+            )}
+          </div>
+
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <strong>Total due now: ₹{dueRupees}</strong>
+              {p.plan === 'free' && <span className="muted small" style={{ marginLeft: 8 }}>(Includes {p.templateName} ₹{p.templatePriceInr} + 5 photos)</span>}
+            </div>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy || dueRupees <= 0 || p.payMode === 'off'}
+              onClick={paySelected}
+            >
+              {busy ? 'Opening checkout…' : `Pay ₹${dueRupees} by UPI`}
+            </button>
           </div>
           {p.adNode}
+        </div>
+      )}
+
+      {!guestListReady && (
+        <div className="panel" style={{ borderColor: 'rgba(184, 137, 58, 0.35)' }}>
+          <h3>Guest-List &amp; Personal Links (Optional Add-On · {ADDON_CATALOG.guestList.priceLabel})</h3>
+          <p className="muted small" style={{ margin: '0 0 10px' }}>
+            Your general invitation link works with unlimited views and open RSVP. Add the Guest-List Manager above to send personalized &ldquo;Dear Ramesh Mama&rdquo; links and track who opened your invite.
+          </p>
         </div>
       )}
 
       <div className="panel">
         <h3>Replies</h3>
         {!plan.rsvp ? (
-          <p className="muted" style={{ margin: 0 }}>RSVP is part of the Basic plan and above.</p>
+          <p className="muted" style={{ margin: 0 }}>Publish your invitation above to enable live RSVP tracking.</p>
         ) : (
           <div className="stats">
             <div className="stat"><b>{p.stats.yes}</b><span>coming ({p.stats.yesPeople} people)</span></div>
@@ -177,18 +259,20 @@ export default function Dashboard(p: Props) {
         )}
       </div>
 
-      <GuestManager
-        manageKey={p.manageKey}
-        slug={p.slug}
-        hostNames={p.title}
-        eventTitle={p.eventTitle}
-        eventDate={p.eventDate}
-        eventFunctions={p.eventFunctions}
-        siteOrigin={p.inviteUrl.replace(/\/(i|invite)\/[^/]+$/, '')}
-        initialPlan={p.plan}
-        guests={p.guests}
-        initialSelfAdded={p.selfAdded}
-      />
+      {guestListReady && (
+        <GuestManager
+          manageKey={p.manageKey}
+          slug={p.slug}
+          hostNames={p.title}
+          eventTitle={p.eventTitle}
+          eventDate={p.eventDate}
+          eventFunctions={p.eventFunctions}
+          siteOrigin={p.inviteUrl.replace(/\/(i|invite)\/[^/]+$/, '')}
+          initialPlan={p.plan}
+          guests={p.guests}
+          initialSelfAdded={p.selfAdded}
+        />
+      )}
 
       <div className="panel">
         <h3>Delete this invitation</h3>

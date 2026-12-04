@@ -6,6 +6,7 @@ import { buildEventTitle } from '@/lib/expiry';
 import { stats } from '@/lib/service';
 import { paymentMode } from '@/lib/payments';
 import { effectivePlanId, isPricingEnabled } from '@/lib/plans';
+import { getTemplate } from '@/lib/templates';
 import { siteUrl } from '@/lib/util';
 import Dashboard, { type GuestLine, type OtherReply } from '@/components/Dashboard';
 import AdSlot from '@/components/AdSlot';
@@ -82,6 +83,10 @@ export default async function Manage({ params, searchParams }: { params: Promise
 
   const pricingEnabled = isPricingEnabled();
   const planId = effectivePlanId(inv.plan);
+  const tpl = getTemplate(inv.config.template);
+  const templateName = tpl?.name || inv.config.template;
+  const templatePriceInr = tpl?.priceInr ?? 149;
+  const addons = inv.config.addons ?? {};
   const eventTitle = inv.event_title || buildEventTitle(inv.config);
   const hostNames = inv.config.names.join(' & ');
   const eventDate = fmtEventDate(inv.config.dateTime);
@@ -94,6 +99,9 @@ export default async function Manage({ params, searchParams }: { params: Promise
       slug={inv.slug}
       plan={planId}
       pricingEnabled={pricingEnabled}
+      templateName={templateName}
+      templatePriceInr={templatePriceInr}
+      addons={addons}
       occasion={inv.occasion}
       title={hostNames}
       eventTitle={eventTitle}

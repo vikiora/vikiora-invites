@@ -1,9 +1,12 @@
-import type { Occasion, PlanId } from './types';
+import type { InviteAddons, Occasion, PlanId } from './types';
 import type { TemplateTier } from './occasions';
 
 /**
- * Single source of truth for Vikiora's One-Time "Event Pass" pricing & feature limits.
- * Never hard-code prices or limits outside this file.
+ * Single source of truth for Vikiora's Per-Template Pricing & Optional Add-Ons.
+ * - Free preview & full customization before payment.
+ * - One-time price shown directly on every template (₹99–₹249).
+ * - Reasonable photo uploads (5 photos) included in every template price.
+ * - Optional paid add-ons: Extra Photo Capacity, Guest-List Manager, Discounted HTML + Video Bundle.
  */
 export const PAYMENTS_DISABLED_MSG = 'Payments are not enabled.';
 
@@ -11,6 +14,104 @@ export const PAYMENTS_DISABLED_MSG = 'Payments are not enabled.';
 export function isPricingEnabled(): boolean {
   return process.env.PRICING_ENABLED === 'true';
 }
+
+export const INCLUDED_TEMPLATE_PHOTOS = 5;
+export const DEFAULT_VALIDITY_DAYS = 30;
+
+export const ADDON_CATALOG = {
+  extraPhotos: {
+    id: 'extraPhotos' as const,
+    name: 'Extra Photo Capacity',
+    shortName: '+20 Extra Photos',
+    price: 49,
+    priceLabel: '₹49',
+    extraPhotos: 20,
+    totalPhotos: INCLUDED_TEMPLATE_PHOTOS + 20,
+    validityDays: 60,
+    badge: 'Photo Add-On',
+    description: 'Adds +20 extra photo uploads (25 photos total) and extends media storage to Event Date + 60 days.',
+  },
+  guestList: {
+    id: 'guestList' as const,
+    name: 'Guest-List & Personal Links',
+    shortName: 'Guest-List Manager',
+    price: 99,
+    priceLabel: '₹99',
+    maxGuests: 500,
+    badge: 'Optional Add-On',
+    description: 'Unlock personalized "Dear Ramesh Mama" links, 1-click personal WhatsApp sender, live open tracking, and CSV export (up to 500 guests).',
+  },
+  videoBundle: {
+    id: 'videoBundle' as const,
+    name: 'Wedding HTML + Video Bundle',
+    shortName: 'HTML + Video Bundle',
+    price: 149,
+    regularPrice: 199,
+    savings: 50,
+    priceLabel: '₹149',
+    badge: 'Save ₹50',
+    description: 'Pair your interactive HTML invitation with a matching downloadable HD WhatsApp Video Invite (₹149 bundle price instead of ₹199).',
+  },
+} as const;
+
+export type AddonId = keyof typeof ADDON_CATALOG;
+
+/** Computes the server- and client-consistent one-time total for a selected template + optional add-ons. */
+export function calculateInvitationTotal(params: {
+  templatePriceInr: number;
+  addons?: InviteAddons | null;
+}): {
+  basePrice: number;
+  extraPhotosPrice: number;
+  guestListPrice: number;
+  videoBundlePrice: number;
+  savings: number;
+  total: number;
+} {
+  const basePrice = Math.max(0, Math.round(params.templatePriceInr || 0));
+  const addons = params.addons || {};
+  const extraPhotosPrice = addons.extraPhotos ? ADDON_CATALOG.extraPhotos.price : 0;
+  const guestListPrice = addons.guestList ? ADDON_CATALOG.guestList.price : 0;
+  const videoBundlePrice = addons.videoBundle ? ADDON_CATALOG.videoBundle.price : 0;
+  const savings = addons.videoBundle ? ADDON_CATALOG.videoBundle.savings : 0;
+  return {
+    basePrice,
+    extraPhotosPrice,
+    guestListPrice,
+    videoBundlePrice,
+    savings,
+    total: basePrice + extraPhotosPrice + guestListPrice + videoBundlePrice,
+  };
+}
+
+/** Returns the photo upload capacity for an invitation (5 included, 25 with Extra Photo Pack). */
+export function effectivePhotoLimit(addons?: InviteAddons | null): number {
+  return addons?.extraPhotos
+    ? ADDON_CATALOG.extraPhotos.totalPhotos
+    : INCLUDED_TEMPLATE_PHOTOS;
+}
+
+/** Returns whether guest-list management is unlocked for this invitation. */
+export function isGuestListUnlocked(planId: PlanId | string, addons?: InviteAddons | null): boolean {
+  if (!isPricingEnabled()) return true;
+  if (addons?.guestList) return true;
+  const norm = normalizePlanId(planId);
+  return norm === 'gold' || norm === 'platinum';
+}
+
+/** Maps a per-template purchase + add-ons onto a DB-compatible `PlanId` for existing schema constraints. */
+export function resolveStoragePlanId(addons?: InviteAddons | null): PlanId {
+  if (addons?.videoBundle) return 'platinum';
+  if (addons?.guestList || addons?.extraPhotos) return 'gold';
+  return 'silver';
+}
+
+export const PRICING_SUMMARY_NOTE =
+  'Every template includes free live preview & customization before payment, unlimited general WhatsApp link views, 5 photo uploads, Google Maps, countdown, background music, and open RSVP. Add Extra Photos (+₹49), Guest-List Manager (+₹99), or the discounted HTML + Video Bundle (+₹149) only if you need them.';
+
+// ============================================================================
+// Backward-compatible exports for existing DB / expiry / compiler helpers
+// ============================================================================
 
 export type Plan = {
   id: PlanId;
@@ -25,7 +126,6 @@ export type Plan = {
   maxEvents: number;
   allowVideo: boolean;
   allowMusic: boolean;
-  /** Legacy aliases kept for existing route compatibility */
   video: boolean;
   music: boolean;
   autoApiQuota: number;
@@ -43,142 +143,133 @@ export const planConfig: Record<PlanId, Plan> = {
   free: {
     id: 'free',
     name: 'Free Preview',
-    shortName: 'Free',
+    shortName: 'Preview',
     price: 0,
     priceLabel: '₹0',
-    badge: 'Forever Free',
-    maxGuests: 5,
-    maxPhotos: 0,
-    maxEvents: 10,
-    allowVideo: false,
-    allowMusic: false,
-    video: false,
-    music: false,
-    autoApiQuota: 0,
-    expiryBufferDays: 7,
-    expiryLabel: '7-day expiry from creation',
-    allowedTemplateTiers: ['free'],
-    rsvp: false,
-    personalLinks: true,
-    ads: true,
-    blurb: 'Try the editor, preview live templates, and test up to 5 personal wa.me links.',
-    highlights: [
-      'Up to 5 test guest links',
-      'Full text editing & live sandboxed preview',
-      'Access to Free tier templates',
-      '7-day expiry from creation',
-      'Personal wa.me 1-click links only (photo & video uploads disabled)',
-    ],
-  },
-  silver: {
-    id: 'silver',
-    name: 'Silver Pass',
-    shortName: 'Silver',
-    price: 299,
-    priceLabel: '₹299',
-    badge: 'Intimate Events',
-    maxGuests: 100,
-    maxPhotos: 5,
-    maxEvents: 10,
-    allowVideo: false,
-    allowMusic: false,
-    video: false,
-    music: false,
-    autoApiQuota: 0,
-    expiryBufferDays: 15,
-    expiryLabel: 'Event Date + 15 days',
-    allowedTemplateTiers: ['free', 'silver'],
-    rsvp: true,
-    personalLinks: true,
-    ads: false,
-    blurb: 'One-time pass for intimate celebrations with custom photos, RSVP dashboard & personal WhatsApp links.',
-    highlights: [
-      'Up to 100 personalized guest links',
-      'Up to 5 custom S3 photo uploads',
-      'Free & Silver templates, Google Maps pin, countdown & RSVP dashboard',
-      '1-Click Personal WhatsApp Sender (from your own number)',
-      'Active until Event Date + 15 days',
-    ],
-  },
-  gold: {
-    id: 'gold',
-    name: 'Gold Pass',
-    shortName: 'Gold',
-    price: 699,
-    priceLabel: '₹699',
-    badge: 'Most Popular · Weddings & Milestones',
-    popular: true,
-    maxGuests: 300,
-    maxPhotos: 15,
-    maxEvents: 10,
-    allowVideo: false,
-    allowMusic: true,
-    video: false,
-    music: true,
-    autoApiQuota: 100,
-    expiryBufferDays: 30,
-    expiryLabel: 'Event Date + 30 days',
-    allowedTemplateTiers: ['free', 'silver', 'gold'],
-    rsvp: true,
-    personalLinks: true,
-    ads: false,
-    blurb: 'Our most popular wedding & milestone pass with 100 automated WhatsApp API blasts and live edits.',
-    highlights: [
-      'Up to 300 personalized guest links',
-      'Up to 15 custom S3 photo uploads',
-      'Free, Silver & Gold templates, background music, regional scripts & live edits',
-      '1-Click Personal WhatsApp Sender OR 100 Automated Vikiora API Blasts',
-      'Active until Event Date + 30 days',
-    ],
-  },
-  platinum: {
-    id: 'platinum',
-    name: 'Platinum Pass',
-    shortName: 'Platinum',
-    price: 1499,
-    priceLabel: '₹1,499',
-    badge: 'Grand Celebrations',
-    maxGuests: 750,
-    maxPhotos: 30,
+    badge: 'Free Preview',
+    maxGuests: 0,
+    maxPhotos: INCLUDED_TEMPLATE_PHOTOS,
     maxEvents: 10,
     allowVideo: true,
     allowMusic: true,
     video: true,
     music: true,
-    autoApiQuota: 500,
-    expiryBufferDays: 45,
-    expiryLabel: 'Event Date + 45 days',
+    autoApiQuota: 0,
+    expiryBufferDays: 7,
+    expiryLabel: '7-day preview',
+    allowedTemplateTiers: ['free', 'silver', 'gold', 'platinum'],
+    rsvp: false,
+    personalLinks: false,
+    ads: true,
+    blurb: 'Preview and customize any template for free before paying.',
+    highlights: [
+      'Free live preview & customization on every template',
+      'Pay once only when you are ready to publish',
+    ],
+  },
+  silver: {
+    id: 'silver',
+    name: 'Single Invitation',
+    shortName: 'Template',
+    price: 149,
+    priceLabel: '₹99–₹249',
+    badge: 'Per Template',
+    maxGuests: 500,
+    maxPhotos: INCLUDED_TEMPLATE_PHOTOS,
+    maxEvents: 10,
+    allowVideo: true,
+    allowMusic: true,
+    video: true,
+    music: true,
+    autoApiQuota: 0,
+    expiryBufferDays: DEFAULT_VALIDITY_DAYS,
+    expiryLabel: 'Event Date + 30 days',
     allowedTemplateTiers: ['free', 'silver', 'gold', 'platinum'],
     rsvp: true,
     personalLinks: true,
     ads: false,
-    blurb: 'Everything unlocked for grand weddings: custom MP4 video upload, 30 photos & 500 API blasts.',
+    blurb: 'One-time purchase for your selected invitation template with 5 photos included.',
     highlights: [
-      'Up to 750 personalized guest links',
-      'Custom MP4 video upload + up to 30 custom S3 photo uploads',
-      'Access to all templates (including Platinum video-hero designs)',
-      '1-Click Personal WhatsApp Sender OR 500 Automated Vikiora API Blasts',
-      'Active until Event Date + 45 days',
+      'Ad-free live invite with unlimited general link views',
+      '5 photo uploads included',
+      'Google Maps, countdown, music & open RSVP',
+      'Active until Event Date + 30 days',
+    ],
+  },
+  gold: {
+    id: 'gold',
+    name: 'Invitation + Add-Ons',
+    shortName: 'Plus Add-Ons',
+    price: 248,
+    priceLabel: 'From ₹248',
+    badge: 'Most Popular',
+    popular: true,
+    maxGuests: ADDON_CATALOG.guestList.maxGuests,
+    maxPhotos: ADDON_CATALOG.extraPhotos.totalPhotos,
+    maxEvents: 10,
+    allowVideo: true,
+    allowMusic: true,
+    video: true,
+    music: true,
+    autoApiQuota: 0,
+    expiryBufferDays: 60,
+    expiryLabel: 'Event Date + 60 days',
+    allowedTemplateTiers: ['free', 'silver', 'gold', 'platinum'],
+    rsvp: true,
+    personalLinks: true,
+    ads: false,
+    blurb: 'Selected template enhanced with Extra Photos and/or Guest-List Manager.',
+    highlights: [
+      'Up to 25 photos with Extra Photo Pack (+₹49)',
+      'Personalized guest links & open tracking (+₹99)',
+      'Active until Event Date + 60 days',
+    ],
+  },
+  platinum: {
+    id: 'platinum',
+    name: 'HTML + Video Bundle',
+    shortName: 'Bundle',
+    price: 348,
+    priceLabel: 'Save ₹50',
+    badge: 'Best Value Bundle',
+    maxGuests: ADDON_CATALOG.guestList.maxGuests,
+    maxPhotos: ADDON_CATALOG.extraPhotos.totalPhotos,
+    maxEvents: 10,
+    allowVideo: true,
+    allowMusic: true,
+    video: true,
+    music: true,
+    autoApiQuota: 0,
+    expiryBufferDays: 60,
+    expiryLabel: 'Event Date + 60 days',
+    allowedTemplateTiers: ['free', 'silver', 'gold', 'platinum'],
+    rsvp: true,
+    personalLinks: true,
+    ads: false,
+    blurb: 'Discounted wedding HTML + matching HD WhatsApp Video Invite bundle.',
+    highlights: [
+      'Selected interactive HTML invitation',
+      'Matching HD WhatsApp Video Invite (+₹149, Save ₹50)',
+      'Active until Event Date + 60 days',
     ],
   },
 };
 
+/** @deprecated Bulk WhatsApp API add-on removed; kept as stub only if referenced. */
 export const WHATSAPP_API_ADDON = {
-  id: 'whatsapp-api-pack',
-  name: 'Extra WhatsApp API Pack',
-  price: 249,
-  priceLabel: '₹249',
-  blasts: 200,
-  badge: 'One-Time Top-Up',
-  eligiblePlans: ['gold', 'platinum'] as PlanId[],
-  description: 'Adds +200 Automated Vikiora WhatsApp API Blasts for Gold and Platinum pass holders who want automated bulk delivery beyond their included quota.',
+  id: 'guest-list-addon',
+  name: ADDON_CATALOG.guestList.name,
+  price: ADDON_CATALOG.guestList.price,
+  priceLabel: ADDON_CATALOG.guestList.priceLabel,
+  blasts: 0,
+  badge: ADDON_CATALOG.guestList.badge,
+  eligiblePlans: ['silver', 'gold', 'platinum'] as PlanId[],
+  description: ADDON_CATALOG.guestList.description,
 };
 
-/** Alias kept for compatibility across existing routes. */
 export const PLANS: Record<PlanId, Plan> = planConfig;
 export const PLAN_ORDER: PlanId[] = ['free', 'silver', 'gold', 'platinum'];
 
-/** Maps legacy plan IDs (basic/personal/family) safely to the new Event Pass tiers. */
 export function normalizePlanId(raw: unknown): PlanId {
   if (raw === 'free' || raw === 'silver' || raw === 'gold' || raw === 'platinum') return raw;
   if (raw === 'basic') return 'silver';
@@ -191,7 +282,6 @@ export function isPlanId(x: unknown): x is PlanId {
   return typeof x === 'string' && x in planConfig;
 }
 
-/** When live pricing is off, server-side routes grant full Platinum limits. */
 export function effectivePlanId(stored: PlanId | string): PlanId {
   const norm = normalizePlanId(stored);
   return isPricingEnabled() ? norm : 'platinum';
@@ -209,22 +299,17 @@ export function upgradePrice(from: PlanId, to: PlanId, occasion?: Occasion): num
   return Math.max(0, planPrice(to, occasion) - planPrice(from, occasion));
 }
 
-export function canUseTemplateTier(planId: PlanId, tier: TemplateTier): boolean {
-  return planConfig[planId].allowedTemplateTiers.includes(tier);
+/** Every template is freely previewable and customizable before payment. */
+export function canUseTemplateTier(_planId: PlanId, _tier: TemplateTier): boolean {
+  return true;
 }
 
-export function requiredPlanForTier(tier: TemplateTier): PlanId {
-  if (tier === 'platinum') return 'platinum';
-  if (tier === 'gold') return 'gold';
-  if (tier === 'silver') return 'silver';
-  return 'free';
+export function requiredPlanForTier(_tier: TemplateTier): PlanId {
+  return 'silver';
 }
 
-export function nextPhotoUpgradePlan(planId: PlanId): PlanId | null {
-  if (planId === 'free') return 'silver';
-  if (planId === 'silver') return 'gold';
-  if (planId === 'gold') return 'platinum';
-  return null;
+export function nextPhotoUpgradePlan(_planId: PlanId): PlanId | null {
+  return 'gold';
 }
 
 export type GuestCapState = {
@@ -235,17 +320,15 @@ export type GuestCapState = {
   expiryLabel: string;
 };
 
-/** Shared cap helper consumed by the editor and guest manager module. */
 export function getGuestCapState(planId: PlanId): GuestCapState {
   const p = planConfig[planId];
   return {
     planId: p.id,
     planName: p.name,
     maxGuests: p.maxGuests,
-    autoApiQuota: p.autoApiQuota,
+    autoApiQuota: 0,
     expiryLabel: p.expiryLabel,
   };
 }
 
-export const SENDING_ADDON_NOTE =
-  '1-Click Personal WhatsApp links are included on every pass. Gold (100) and Platinum (500) also include Automated Vikiora WhatsApp API Blasts, with ₹249 (+200 blasts) one-time top-ups available anytime.';
+export const SENDING_ADDON_NOTE = PRICING_SUMMARY_NOTE;

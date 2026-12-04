@@ -37,7 +37,11 @@ export function sanitizeConfig(raw: any): { config?: InviteConfig; error?: strin
   const events = (Array.isArray(raw.events) ? raw.events : [])
     .slice(0, 10)
     .map((e: any) => ({
-      name: clean(e?.name, 80), when: clean(e?.when, 80), where: clean(e?.where, 160), dressCode: clean(e?.dressCode, 100),
+      name: clean(e?.name, 80),
+      when: clean(e?.when, 80),
+      ...(e?.dateTime && normalizeDateTime(e.dateTime) ? { dateTime: normalizeDateTime(e.dateTime)! } : {}),
+      where: clean(e?.where, 160),
+      dressCode: clean(e?.dressCode, 100),
     }))
     .filter((e: any) => e.name);
   if (!events.length) return { error: 'Add at least one event.' };
@@ -53,6 +57,18 @@ export function sanitizeConfig(raw: any): { config?: InviteConfig; error?: strin
   const country = isValidCountryCode(raw.country) ? normalizeCountryCode(raw.country) : undefined;
   const locale = country ? buildLocaleCode(language, country) : undefined;
 
+  const rawAddons = raw.addons && typeof raw.addons === 'object' ? raw.addons : null;
+  const addons = rawAddons
+    ? {
+        extraPhotos: Boolean(rawAddons.extraPhotos),
+        guestList: Boolean(rawAddons.guestList),
+        videoBundle: Boolean(rawAddons.videoBundle),
+        ...(typeof rawAddons.videoTemplateId === 'string' && rawAddons.videoTemplateId.trim()
+          ? { videoTemplateId: clean(rawAddons.videoTemplateId, 80) }
+          : {}),
+      }
+    : undefined;
+
   const config: InviteConfig = {
     occasion, template: tpl.id,
     language,
@@ -67,6 +83,7 @@ export function sanitizeConfig(raw: any): { config?: InviteConfig; error?: strin
     events, photos, video, music,
     closingLine: clean(raw.closingLine, 160) || undefined,
     hashtag: clean(raw.hashtag, 40) || undefined,
+    ...(addons ? { addons } : {}),
   };
   return { config };
 }

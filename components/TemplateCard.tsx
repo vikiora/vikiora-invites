@@ -1,12 +1,5 @@
 import Link from 'next/link';
-import { OCCASION_LABEL, type TemplateMeta, type TemplateTier } from '@/lib/occasions';
-
-const TIER_BADGE: Record<TemplateTier, string> = {
-  free: 'Free',
-  silver: 'Silver Pass',
-  gold: 'Gold Pass',
-  platinum: 'Platinum Pass',
-};
+import { OCCASION_LABEL, type TemplateMeta } from '@/lib/occasions';
 
 export default function TemplateCard({ tpl }: { tpl: TemplateMeta }) {
   const c1 = tpl.colors[0] || '#6b1426';
@@ -21,7 +14,17 @@ export default function TemplateCard({ tpl }: { tpl: TemplateMeta }) {
         style={{ background: `linear-gradient(150deg, ${c1}, ${c2})` }}
         aria-label={`Preview ${tpl.name}`}
       >
-        <span className={`tcard-badge tier-${tpl.tier}`}>{TIER_BADGE[tpl.tier]}</span>
+        <span
+          className="tcard-badge"
+          style={{
+            background: '#1e1612',
+            color: '#fff8ec',
+            fontWeight: 700,
+            letterSpacing: '0.02em',
+          }}
+        >
+          ₹{tpl.priceInr} · One-Time
+        </span>
         <div
           className="mini-art"
           style={{
@@ -55,9 +58,12 @@ export default function TemplateCard({ tpl }: { tpl: TemplateMeta }) {
           <span className="tcard-occ">{OCCASION_LABEL[tpl.occasion]}</span>
         </div>
         <p>{tpl.description}</p>
+        <div className="muted small" style={{ marginBottom: 10 }}>
+          <strong>₹{tpl.priceInr}</strong> one-time · Free preview · {tpl.includedPhotos} photos included
+        </div>
         <div className="tcard-actions">
           <Link className="btn small" href={`/demo/${tpl.id}`}>Live Demo</Link>
-          <Link className="btn small primary" href={`/create?template=${tpl.id}`}>Customize</Link>
+          <Link className="btn small primary" href={`/create?template=${tpl.id}`}>Customize Free</Link>
         </div>
       </div>
     </article>

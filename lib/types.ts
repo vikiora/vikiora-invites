@@ -12,6 +12,17 @@ export type EventItem = {
   dressCode?: string;
 };
 
+export type InviteAddons = {
+  /** +20 extra photo uploads (total 25) */
+  extraPhotos?: boolean;
+  /** Guest-list manager, personalized "Dear Guest" links & open tracking */
+  guestList?: boolean;
+  /** Discounted Wedding HTML + HD Video Invite bundle */
+  videoBundle?: boolean;
+  /** Optional paired video template ID when videoBundle is enabled */
+  videoTemplateId?: string | null;
+};
+
 export type InviteConfig = {
   occasion: Occasion;
   template: string;
@@ -35,6 +46,8 @@ export type InviteConfig = {
   music?: string | null;
   closingLine?: string;
   hashtag?: string;
+  /** Optional paid add-ons selected for this invitation */
+  addons?: InviteAddons;
 };
 
 export type InvitationStatus = 'ACTIVE' | 'EXPIRED';

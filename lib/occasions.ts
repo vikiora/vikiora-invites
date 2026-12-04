@@ -7,6 +7,10 @@ export type TemplateMeta = {
   name: string;
   occasion: Occasion;
   tier: TemplateTier;
+  /** Direct one-time price in INR shown on every template card */
+  priceInr: number;
+  /** Photo uploads included in the base template price */
+  includedPhotos: number;
   description: string;
   colors: string[];
 };
