@@ -32,6 +32,11 @@ export async function POST(req: Request) {
         extraPhotos: Boolean(body.addons.extraPhotos || existingAddons.extraPhotos),
         guestList: Boolean(body.addons.guestList || existingAddons.guestList),
         videoBundle: Boolean(body.addons.videoBundle || existingAddons.videoBundle),
+        ...(typeof body.addons.videoTemplateId === 'string' && body.addons.videoTemplateId.trim()
+          ? { videoTemplateId: body.addons.videoTemplateId.trim().slice(0, 80) }
+          : existingAddons.videoTemplateId
+            ? { videoTemplateId: existingAddons.videoTemplateId }
+            : {}),
       }
     : existingAddons;
 

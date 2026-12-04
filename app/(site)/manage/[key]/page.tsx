@@ -7,6 +7,7 @@ import { stats } from '@/lib/service';
 import { paymentMode } from '@/lib/payments';
 import { effectivePlanId, isPricingEnabled } from '@/lib/plans';
 import { getTemplate } from '@/lib/templates';
+import { getVideoTemplates } from '@/lib/video-templates';
 import { siteUrl } from '@/lib/util';
 import Dashboard, { type GuestLine, type OtherReply } from '@/components/Dashboard';
 import AdSlot from '@/components/AdSlot';
@@ -83,10 +84,13 @@ export default async function Manage({ params, searchParams }: { params: Promise
 
   const pricingEnabled = isPricingEnabled();
   const planId = effectivePlanId(inv.plan);
+  const isPaid = !pricingEnabled || inv.plan !== 'free';
   const tpl = getTemplate(inv.config.template);
   const templateName = tpl?.name || inv.config.template;
   const templatePriceInr = tpl?.priceInr ?? 149;
   const addons = inv.config.addons ?? {};
+  const videoTemplates = getVideoTemplates();
+  const validityLabel = addons.extraPhotos || addons.videoBundle ? 'Event Date + 60 days' : 'Event Date + 30 days';
   const eventTitle = inv.event_title || buildEventTitle(inv.config);
   const hostNames = inv.config.names.join(' & ');
   const eventDate = fmtEventDate(inv.config.dateTime);
@@ -98,10 +102,13 @@ export default async function Manage({ params, searchParams }: { params: Promise
       isNew={isNew === '1'}
       slug={inv.slug}
       plan={planId}
+      isPaid={isPaid}
       pricingEnabled={pricingEnabled}
       templateName={templateName}
       templatePriceInr={templatePriceInr}
       addons={addons}
+      videoTemplates={videoTemplates}
+      validityLabel={validityLabel}
       occasion={inv.occasion}
       title={hostNames}
       eventTitle={eventTitle}

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getGuestByCode, getGuestById, getInvitationBySlug } from '@/lib/db';
-import { PLANS, effectivePlanId } from '@/lib/plans';
+import { PLANS, effectivePlanId, isPricingEnabled } from '@/lib/plans';
 import { getTemplate, getAllTemplateRecords } from '@/lib/templates';
 import { buildEventTitle, computeExpiresAt, isInvitationExpired, resolveLastEventDate } from '@/lib/expiry';
 import { TRACKS } from '@/lib/music';
@@ -59,9 +59,54 @@ export default async function InvitationPage({ params, searchParams }: Props) {
   const inv = await getInvitationBySlug(slug);
   if (!inv) notFound();
 
-  // Route Guard: never render 404 or load the HTML template once expired.
+  // Route Guard 1: never render 404 or load the HTML template once expired.
   if (isInvitationExpired(inv)) {
     return <CelebrationConcluded eventTitle={inv.event_title || buildEventTitle(inv.config)} />;
+  }
+
+  // Route Guard 2: block sharing/opening unpaid draft invitations until checkout completes.
+  if (isPricingEnabled() && inv.plan === 'free') {
+    return (
+      <main style={{ minHeight: '80vh', display: 'grid', placeItems: 'center', padding: 24, background: '#fcf8f3' }}>
+        <div
+          style={{
+            maxWidth: 460,
+            width: '100%',
+            background: '#ffffff',
+            borderRadius: 20,
+            padding: '32px 28px',
+            border: '1px solid #e9dacb',
+            textAlign: 'center',
+            boxShadow: '0 14px 36px rgba(35, 19, 27, 0.08)',
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#b8893a', marginBottom: 8 }}>
+            Draft Preview Only
+          </div>
+          <h1 style={{ margin: '0 0 10px', fontSize: 28, color: '#23131b' }}>
+            This invitation is not published yet
+          </h1>
+          <p style={{ margin: '0 0 22px', color: '#6e5861', fontSize: 15, lineHeight: 1.6 }}>
+            The host is still customizing this invitation. Once published, it will open automatically at this link.
+          </p>
+          <a
+            href="/account"
+            style={{
+              display: 'inline-block',
+              padding: '11px 22px',
+              borderRadius: 999,
+              background: '#6e1834',
+              color: '#ffffff',
+              textDecoration: 'none',
+              fontWeight: 600,
+              fontSize: 14.5,
+            }}
+          >
+            Host Sign In to Publish →
+          </a>
+        </div>
+      </main>
+    );
   }
 
   const tpl = getTemplate(inv.config.template) ?? getAllTemplateRecords()[0];
