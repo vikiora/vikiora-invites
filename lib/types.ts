@@ -6,6 +6,8 @@ export type Language = string;
 export type EventItem = {
   name: string;
   when: string; // free text, e.g. "Thu, 11 Feb, 7:30 PM"
+  /** Optional ISO date/time (e.g. "2027-02-11T19:30:00+05:30") for exact multi-function sorting */
+  dateTime?: string;
   where: string;
   dressCode?: string;
 };

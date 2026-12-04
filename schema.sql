@@ -169,6 +169,7 @@ CREATE TABLE IF NOT EXISTS r_invitation_guest (
 CREATE INDEX IF NOT EXISTS ix_ring_invitation_id    ON r_invitation_guest (invitation_id);
 CREATE INDEX IF NOT EXISTS ix_ring_guest_contact_id ON r_invitation_guest (guest_contact_id);
 CREATE INDEX IF NOT EXISTS ix_ring_inv_phone        ON r_invitation_guest (invitation_id, whatsapp_number);
+CREATE INDEX IF NOT EXISTS ix_ring_whatsapp_number  ON r_invitation_guest (whatsapp_number);
 CREATE INDEX IF NOT EXISTS ix_ring_inv_reply        ON r_invitation_guest (invitation_id, reply_status);
 
 COMMENT ON TABLE  r_invitation_guest             IS 'Unified per-invitation guest record: links m_invitation to m_guest_contact and tracks delivery, opens, and RSVP in one row. Purged on invite expiry.';

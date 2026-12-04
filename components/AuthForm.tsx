@@ -20,7 +20,7 @@ const ERROR_TEXT: Record<string, string> = {
 export default function AuthForm({ nextPath, initialError, googleEnabled }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [regChannel, setRegChannel] = useState<'email' | 'mobile'>('email');
+  const [regChannel, setRegChannel] = useState<'email' | 'mobile'>('mobile');
 
   // Login fields
   const [identifier, setIdentifier] = useState('');
@@ -85,12 +85,12 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
   return (
     <div className="auth-shell">
       <div className="panel auth-card">
-        <div className="eyebrow">Sign in to create your invitation</div>
+        <div className="eyebrow">Organizer &amp; Invitee Account</div>
         <h1 style={{ margin: '6px 0 6px', fontSize: 28 }}>
           {mode === 'login' ? 'Welcome back' : 'Create your free account'}
         </h1>
         <p className="muted small" style={{ margin: '0 0 18px' }}>
-          Previewing templates is always free without an account. Sign in once to save your invitation, organize photos, and track RSVPs — payment is only needed if you choose to upgrade later.
+          Sign in with your <strong>Mobile Number</strong> (recommended) or Google to track all invitations you&apos;ve received, see today&apos;s functions at a glance, or create your own HTML &amp; video invites.
         </p>
 
         {/* Google Sign-In */}
@@ -207,17 +207,17 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
             <div className="row" style={{ gap: 8, marginTop: 12 }}>
               <button
                 type="button"
+                className={`btn small ${regChannel === 'mobile' ? 'primary' : ''}`}
+                onClick={() => setRegChannel('mobile')}
+              >
+                Use Mobile Number (Recommended)
+              </button>
+              <button
+                type="button"
                 className={`btn small ${regChannel === 'email' ? 'primary' : ''}`}
                 onClick={() => setRegChannel('email')}
               >
                 Use Email
-              </button>
-              <button
-                type="button"
-                className={`btn small ${regChannel === 'mobile' ? 'primary' : ''}`}
-                onClick={() => setRegChannel('mobile')}
-              >
-                Use Mobile Number
               </button>
             </div>
 

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { buildEventTitle } from '@/lib/expiry';
+import { getReceivedInvitationsForMobile } from '@/lib/received-invites';
 import { siteUrl } from '@/lib/util';
 import type { InviteConfig } from '@/lib/types';
 import AccountDashboard, {
@@ -50,7 +51,7 @@ export default async function AccountPage() {
     redirect('/login?next=/account');
   }
 
-  const [invRows, contactRows] = await Promise.all([
+  const [invRows, contactRows, receivedInvitations] = await Promise.all([
     q<InvListRow>(
       `SELECT
          i.id,
@@ -84,6 +85,7 @@ export default async function AccountPage() {
         ORDER BY default_group ASC NULLS LAST, guest_name ASC`,
       [user.id],
     ),
+    getReceivedInvitationsForMobile(user.mobile),
   ]);
 
   const invitations: AccountInvitationSummary[] = invRows.map((r) => ({
@@ -123,6 +125,7 @@ export default async function AccountPage() {
       }}
       siteUrl={siteUrl()}
       invitations={invitations}
+      receivedInvitations={receivedInvitations}
       initialContacts={contacts}
     />
   );

@@ -2,11 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTemplates } from '@/lib/templates';
 import { getVideoTemplates } from '@/lib/video-templates';
+import { getSessionUser } from '@/lib/auth';
+import { getUpcomingForHomepage, type ReceivedInvitationItem } from '@/lib/received-invites';
 import { BRAND } from '@/lib/brand';
 import HomeCategoryExplorer from '@/components/HomeCategoryExplorer';
 import EventPassPricing from '@/components/EventPassPricing';
 import PersonalizeLocaleSection from '@/components/PersonalizeLocaleSection';
 import HomeVideoShowcase from '@/components/HomeVideoShowcase';
+import HappeningTodayBanner from '@/components/HappeningTodayBanner';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: `${BRAND} — Make Every Moment Inviting.`,
@@ -66,11 +71,24 @@ const FAQS = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
   const templates = getTemplates();
   const videos = getVideoTemplates();
+
+  let upcomingItems: ReceivedInvitationItem[] = [];
+  try {
+    const user = await getSessionUser();
+    if (user) {
+      upcomingItems = await getUpcomingForHomepage({ id: user.id, mobile: user.mobile });
+    }
+  } catch {
+    upcomingItems = [];
+  }
+
   return (
     <>
+      <HappeningTodayBanner items={upcomingItems} />
+
       {/* Hero */}
       <section className="hero-v2">
         <div className="hero-copy">
