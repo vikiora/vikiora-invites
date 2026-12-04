@@ -15,21 +15,21 @@ export function isPricingEnabled(): boolean {
   return process.env.PRICING_ENABLED === 'true';
 }
 
-export const INCLUDED_TEMPLATE_PHOTOS = 5;
+export const INCLUDED_TEMPLATE_PHOTOS = 2;
 export const DEFAULT_VALIDITY_DAYS = 30;
 
 export const ADDON_CATALOG = {
   extraPhotos: {
     id: 'extraPhotos' as const,
-    name: 'Extra Photo Capacity',
-    shortName: '+20 Extra Photos',
+    name: 'Extra Swipeable Photo Gallery',
+    shortName: '+20 Gallery Photos',
     price: 49,
     priceLabel: '₹49',
     extraPhotos: 20,
     totalPhotos: INCLUDED_TEMPLATE_PHOTOS + 20,
     validityDays: 60,
     badge: 'Photo Add-On',
-    description: 'Adds +20 extra photo uploads (25 photos total) and extends media storage to Event Date + 60 days.',
+    description: 'Unlock a swipeable gallery slider below your schedule with up to 20 extra photos (couple, venue, family, kids, or any shots) + 60-day storage.',
   },
   guestList: {
     id: 'guestList' as const,
@@ -107,7 +107,7 @@ export function resolveStoragePlanId(addons?: InviteAddons | null): PlanId {
 }
 
 export const PRICING_SUMMARY_NOTE =
-  'Every template includes free live preview & customization before payment, unlimited general WhatsApp link views, 5 photo uploads, Google Maps, countdown, background music, and open RSVP. Add Extra Photos (+₹49), Guest-List Manager (+₹99), or the discounted HTML + Video Bundle (+₹149) only if you need them.';
+  'Every template includes free live preview & customization before payment, unlimited general WhatsApp link views, 2 optional photos (e.g. Bride & Groom), Google Maps, countdown, background music, and open RSVP. Add the Swipeable Photo Gallery (+₹49), Guest-List Manager (+₹99), or the discounted HTML + Video Bundle (+₹149) only if you need them.';
 
 // ============================================================================
 // Backward-compatible exports for existing DB / expiry / compiler helpers

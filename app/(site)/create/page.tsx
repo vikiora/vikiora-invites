@@ -5,6 +5,7 @@ import { getSessionUser } from '@/lib/auth';
 import { TRACKS } from '@/lib/music';
 import { isPricingEnabled, normalizePlanId } from '@/lib/plans';
 import { getTemplateHtmlMap, getTemplates } from '@/lib/templates';
+import { getVideoTemplates } from '@/lib/video-templates';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Create your invitation', robots: { index: false } };
@@ -27,6 +28,7 @@ export default async function CreatePage({
 
   const templates = getTemplates();
   const templateHtmlById = getTemplateHtmlMap();
+  const videoTemplates = getVideoTemplates();
   const fallbackId = templates[0]?.id ?? 'royal-durbar';
   const initialPlan = plan ? normalizePlanId(plan) : 'free';
   return (
@@ -38,6 +40,7 @@ export default async function CreatePage({
       pricingEnabled={isPricingEnabled()}
       templates={templates}
       templateHtmlById={templateHtmlById}
+      videoTemplates={videoTemplates}
       initialOwnerName={user.displayName}
       initialOwnerPhone={user.mobile || ''}
     />

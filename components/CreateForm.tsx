@@ -24,6 +24,8 @@ import {
   validateRescheduleWindow,
 } from '@/lib/expiry';
 import { loadInviteDraft, mergeDraftIntoConfig, saveInviteDraft } from '@/lib/draft-cache';
+import { getLocalizedSample, isDefaultSampleValue } from '@/lib/localized-samples';
+import type { VideoTemplateMeta } from '@/lib/video-templates';
 import type { InviteAddons, InviteConfig, PlanId } from '@/lib/types';
 
 function blank(tpl: TemplateMeta): InviteConfig {
@@ -98,6 +100,7 @@ type CreateFormProps = {
   pricingEnabled?: boolean;
   templates: TemplateMeta[];
   templateHtmlById: Record<string, string>;
+  videoTemplates?: VideoTemplateMeta[];
   initialOwnerName?: string;
   initialOwnerPhone?: string;
 };
@@ -111,6 +114,7 @@ export default function CreateForm({
   tracks,
   templates,
   templateHtmlById,
+  videoTemplates = [],
   initialOwnerName = '',
   initialOwnerPhone = '',
 }: CreateFormProps) {
@@ -152,13 +156,80 @@ export default function CreateForm({
   const rescheduleCheck = validateRescheduleWindow(originalPublishedDate, lastEventDate);
 
   const toggleAddon = (key: 'extraPhotos' | 'guestList' | 'videoBundle') => {
+    setCfg((c) => {
+      const nextVal = !c.addons?.[key];
+      const nextAddons: InviteAddons = {
+        ...(c.addons ?? {}),
+        [key]: nextVal,
+      };
+      if (key === 'videoBundle' && nextVal && !nextAddons.videoTemplateId && videoTemplates.length > 0) {
+        nextAddons.videoTemplateId = videoTemplates[0].id;
+      }
+      return { ...c, addons: nextAddons };
+    });
+  };
+
+  const selectBundleVideo = (videoId: string) => {
     setCfg((c) => ({
       ...c,
       addons: {
         ...(c.addons ?? {}),
-        [key]: !c.addons?.[key],
+        videoBundle: true,
+        videoTemplateId: videoId,
       },
     }));
+  };
+
+  /** Translates template copy + any untouched sample names/parents/venue/events/closing into the newly chosen language. */
+  const applyLocaleToConfig = (prev: InviteConfig, next: { country: string; language: string; locale: string }): InviteConfig => {
+    const sample = getLocalizedSample(prev.occasion, next.language);
+    const couple = isCoupleOccasion(prev.occasion);
+
+    const nextNames = prev.names.map((n, idx) =>
+      isDefaultSampleValue(n, (s) => [s.names[idx] || '']) ? (sample.names[idx] ?? n) : n,
+    );
+    const nextParents =
+      prev.occasion === 'wedding' && sample.parents
+        ? [0, 1].map((idx) => {
+            const cur = prev.parents?.[idx] ?? '';
+            return isDefaultSampleValue(cur, (s) => [s.parents?.[idx] || '']) ? sample.parents![idx] : cur;
+          })
+        : prev.parents;
+
+    const nextVenue = {
+      name: isDefaultSampleValue(prev.venue.name, (s) => [s.venue.name]) ? sample.venue.name : prev.venue.name,
+      address: isDefaultSampleValue(prev.venue.address, (s) => [s.venue.address]) ? sample.venue.address : prev.venue.address,
+      mapQuery: prev.venue.mapQuery || sample.venue.mapQuery,
+    };
+
+    const nextEvents = prev.events.map((ev, idx) => {
+      if (idx > 0) return ev;
+      const se = sample.events[0];
+      if (!se) return ev;
+      return {
+        ...ev,
+        name: isDefaultSampleValue(ev.name, (s) => [s.events[0]?.name || '']) ? se.name : ev.name,
+        when: isDefaultSampleValue(ev.when, (s) => [s.events[0]?.when || '']) ? se.when : ev.when,
+        where: isDefaultSampleValue(ev.where, (s) => [s.events[0]?.where || '', s.venue.name]) ? se.where : ev.where,
+        dressCode: isDefaultSampleValue(ev.dressCode, (s) => [s.events[0]?.dressCode || '']) ? se.dressCode : ev.dressCode,
+      };
+    });
+
+    const nextClosing = isDefaultSampleValue(prev.closingLine, (s) => [s.closingLine])
+      ? sample.closingLine
+      : prev.closingLine;
+
+    return {
+      ...prev,
+      language: next.language,
+      country: next.country,
+      locale: next.locale,
+      names: couple ? nextNames.slice(0, 2) : nextNames.slice(0, 1),
+      parents: nextParents,
+      venue: nextVenue,
+      events: nextEvents,
+      closingLine: nextClosing,
+    };
   };
 
   const [draftHydrated, setDraftHydrated] = useState(Boolean(editKey));
@@ -217,7 +288,7 @@ export default function CreateForm({
     ownerPhone,
   ]);
 
-  // Keep new invitations synced with global Country & Language selector without resetting template or form fields
+  // Keep new invitations synced with global Country & Language selector (and localize default sample text)
   useEffect(() => {
     if (editKey) return;
     setCfg((prev) => {
@@ -228,13 +299,13 @@ export default function CreateForm({
       ) {
         return prev;
       }
-      return {
-        ...prev,
-        language: globalLanguage,
+      return applyLocaleToConfig(prev, {
         country: globalCountry,
+        language: globalLanguage,
         locale: globalContract.locale,
-      };
+      });
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editKey, globalCountry, globalLanguage, globalContract.locale]);
 
   useEffect(() => {
@@ -265,6 +336,56 @@ export default function CreateForm({
     setCfg(mergeDraftIntoConfig({ ...blank(next), language: cfg.language }, cached));
   };
 
+  async function uploadSingleFile(file: File): Promise<string> {
+    const blob = await shrink(file);
+    const fd = new FormData();
+    fd.append('file', blob, 'photo.jpg');
+    if (editKey) fd.append('key', editKey);
+    const r = await fetch('/api/upload', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Upload failed.');
+    return String(d.url);
+  }
+
+  /** Uploads into base slot 0 (Groom / Photo 1) or slot 1 (Bride / Photo 2). */
+  async function uploadBaseSlot(slot: 0 | 1, file: File | undefined) {
+    if (!file) return;
+    setError('');
+    setUploading((n) => n + 1);
+    try {
+      const url = await uploadSingleFile(file);
+      setCfg((c) => {
+        const next = [...c.photos];
+        if (slot === 0) {
+          if (next.length === 0) next.push(url);
+          else next[0] = url;
+        } else {
+          if (next.length === 0) next.push(url);
+          else if (next.length === 1) next.push(url);
+          else next[1] = url;
+        }
+        return { ...c, photos: next.slice(0, maxPhotos) };
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Upload failed.');
+    }
+    setUploading((n) => n - 1);
+  }
+
+  function removePhotoAt(index: number) {
+    setCfg((c) => ({ ...c, photos: c.photos.filter((_, i) => i !== index) }));
+  }
+
+  function movePhoto(index: number, dir: -1 | 1) {
+    setCfg((c) => {
+      const target = index + dir;
+      if (target < 0 || target >= c.photos.length) return c;
+      const next = [...c.photos];
+      [next[index], next[target]] = [next[target], next[index]];
+      return { ...c, photos: next };
+    });
+  }
+
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
     setError('');
@@ -273,7 +394,7 @@ export default function CreateForm({
       setError(
         addons.extraPhotos
           ? `Photo limit reached (${maxPhotos}/${maxPhotos}).`
-          : `Included photo limit reached (${maxPhotos}/${maxPhotos}). Enable the +20 Extra Photos add-on (₹${ADDON_CATALOG.extraPhotos.price}) below for up to ${ADDON_CATALOG.extraPhotos.totalPhotos} photos.`,
+          : `Included photo limit reached (${maxPhotos}/${maxPhotos}). Enable the +20 Gallery Photos add-on (₹${ADDON_CATALOG.extraPhotos.price}) for up to ${ADDON_CATALOG.extraPhotos.totalPhotos} photos.`,
       );
       return;
     }
@@ -281,14 +402,8 @@ export default function CreateForm({
     setUploading((n) => n + list.length);
     for (const f of list) {
       try {
-        const blob = await shrink(f);
-        const fd = new FormData();
-        fd.append('file', blob, 'photo.jpg');
-        if (editKey) fd.append('key', editKey);
-        const r = await fetch('/api/upload', { method: 'POST', body: fd });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error || 'Upload failed.');
-        setCfg((c) => ({ ...c, photos: [...c.photos, d.url].slice(0, maxPhotos) }));
+        const url = await uploadSingleFile(f);
+        setCfg((c) => ({ ...c, photos: [...c.photos, url].slice(0, maxPhotos) }));
       } catch (e) { setError(e instanceof Error ? e.message : 'Upload failed.'); }
       setUploading((n) => n - 1);
     }
@@ -375,11 +490,6 @@ export default function CreateForm({
 
   const frame = (
     <>
-      <div className="notice" style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span>
-          <strong>Free Live Preview</strong> · {tpl.name} is <b>₹{tpl.priceInr}</b> one-time ({tpl.includedPhotos} photos included)
-        </span>
-      </div>
       <div className="frame"><div className="frame-scroll" style={{ overflow: simulatedExpired ? 'auto' : 'hidden' }}>
         {simulatedExpired ? (
           <CelebrationConcluded eventTitle={buildEventTitle(cfg)} />
@@ -397,9 +507,9 @@ export default function CreateForm({
           />
         )}
       </div></div>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
         <span className="frame-note" style={{ margin: 0 }}>
-          {simulatedExpired ? 'Showing Expired View.' : 'Customize freely — pay once only when ready.'}
+          {simulatedExpired ? 'Showing Expired View.' : 'Live mobile preview · updates as you type'}
         </span>
         {simulatedExpired ? (
           <button type="button" className="btn small" onClick={() => setSimulatedExpired(false)}>Back to Active Preview</button>
@@ -410,21 +520,30 @@ export default function CreateForm({
     </>
   );
 
-  if (loading) return <p>Loading your invitation…</p>;
+  if (loading) return <p style={{ paddingTop: 24 }}>Loading your invitation…</p>;
   const isBirthday = cfg.occasion === 'birthday';
   const isWedding = cfg.occasion === 'wedding';
   const isCouple = isCoupleOccasion(cfg.occasion);
 
   return (
-    <>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+    <div style={{ paddingTop: 22, paddingBottom: 36 }}>
+      <div
+        className="row"
+        style={{
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 14,
+          flexWrap: 'wrap',
+          marginBottom: 16,
+        }}
+      >
         <div>
           <h1 style={{ margin: 0 }}>{editKey ? 'Edit invitation' : 'Customize your invitation'}</h1>
-          <p className="muted small" style={{ margin: '4px 0 0' }}>
-            Free live preview &amp; customization before payment · Selected design: <strong>{tpl.name} (₹{tpl.priceInr} one-time)</strong>
+          <p className="muted small" style={{ margin: '6px 0 0' }}>
+            Selected design: <strong>{tpl.name}</strong> · <strong>₹{tpl.priceInr}</strong> one-time ({tpl.includedPhotos} optional photos included)
           </p>
         </div>
-        <span className="pill ok" style={{ fontWeight: 700, fontSize: 14 }}>
+        <span className="pill ok" style={{ fontWeight: 700, fontSize: 14, padding: '6px 14px' }}>
           Total: ₹{totals.total} One-Time
         </span>
       </div>
@@ -483,12 +602,13 @@ export default function CreateForm({
               <PersonalizeLocaleSection
                 compact
                 onLocaleChange={(next) =>
-                  setCfg((prev) => ({
-                    ...prev,
-                    country: next.country,
-                    language: next.language,
-                    locale: next.locale,
-                  }))
+                  setCfg((prev) =>
+                    applyLocaleToConfig(prev, {
+                      country: next.country,
+                      language: next.language,
+                      locale: next.locale,
+                    }),
+                  )
                 }
               />
             </div>
@@ -564,56 +684,195 @@ export default function CreateForm({
           <div className="panel">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
               <div>
-                <h3 style={{ margin: 0 }}>Upload Photos</h3>
+                <h3 style={{ margin: 0 }}>Photos <span className="muted small">(optional)</span></h3>
                 <p className="muted small" style={{ margin: '4px 0 0' }}>
-                  Organize portraits in separate optional categories (Bride, Groom, Parents, Couple, Family) with automatic serial naming &amp; scene assignment.
+                  {isCouple
+                    ? '2 photos included (e.g., Bride & Groom) — optional, upload 0, 1, or 2.'
+                    : '2 photos included in base price — optional, upload 0, 1, or 2.'}
                 </p>
               </div>
               <span className="pill ok" data-photo-counter="true">
-                {draftMedia.length > 0 ? draftMedia.length : cfg.photos.length}/{maxPhotos} photos included
+                {cfg.photos.length}/{maxPhotos} uploaded
               </span>
             </div>
 
-            <div className="pm-launcher">
-              <div className="pm-cat-chips">
-                {photoProfile.categories.map((catId) => {
-                  const spec = PHOTO_CATEGORY_MAP[catId];
-                  const max = photoProfile.maxPerCategory[catId] ?? spec.max;
-                  const count = draftMedia.filter((m) => m.category === catId).length;
-                  return (
-                    <span className={`pm-cat-chip ${count > 0 ? 'has' : ''}`} key={catId}>
-                      {spec.shortLabel} <b>{count}/{max}</b>
-                    </span>
-                  );
-                })}
-              </div>
-
-              {draftMedia.length > 0 && (
-                <div className="thumbs" style={{ marginTop: 10 }}>
-                  {draftMedia.map((m) => (
-                    <div className="thumb" key={m.id} title={`${m.stdFilename} (${m.origFilename})`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={m.url} alt={m.stdFilename} />
+            {/* Base 2-Slot Uploader (Included in Template Price) */}
+            <div className="two" style={{ marginTop: 14 }}>
+              {[0, 1].map((slotIdx) => {
+                const url = cfg.photos[slotIdx];
+                const slotLabel = isCouple
+                  ? slotIdx === 0
+                    ? 'Photo 1 · Groom / Couple'
+                    : 'Photo 2 · Bride / Couple'
+                  : `Photo ${slotIdx + 1}`;
+                return (
+                  <div
+                    key={slotIdx}
+                    style={{
+                      padding: 12,
+                      borderRadius: 12,
+                      border: '1px dashed var(--line)',
+                      background: '#fffcf8',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ fontSize: 13.5 }}>{slotLabel}</strong>
+                      <span className="muted small">Included</span>
                     </div>
-                  ))}
-                </div>
-              )}
+                    {url ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={slotLabel}
+                          style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }}
+                        />
+                        <button
+                          type="button"
+                          className="btn small danger"
+                          onClick={() => removePhotoAt(slotIdx)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploading > 0}
+                        onChange={(e) => {
+                          uploadBaseSlot(slotIdx as 0 | 1, e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
-              <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <span className="muted small">
-                  {INCLUDED_TEMPLATE_PHOTOS} photos included in ₹{tpl.priceInr} base price
-                  {addons.extraPhotos
-                    ? ` · Extra Photo Pack active (${maxPhotos} max)`
-                    : ` · Need more? Add +${ADDON_CATALOG.extraPhotos.extraPhotos} photos (${ADDON_CATALOG.extraPhotos.priceLabel}) below.`}
-                </span>
+            {/* Optional +₹49 Swipeable Extra Photo Gallery Slider */}
+            <div
+              style={{
+                marginTop: 14,
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: addons.extraPhotos ? '#fdf9ee' : '#faf6f0',
+                border: addons.extraPhotos ? '1px solid rgba(184,137,58,0.45)' : '1px solid var(--line)',
+              }}
+            >
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div>
+                  <strong style={{ fontSize: 14 }}>
+                    Extra Swipeable Photo Slider ({ADDON_CATALOG.extraPhotos.shortName} · +{ADDON_CATALOG.extraPhotos.priceLabel})
+                  </strong>
+                  <p className="muted small" style={{ margin: '2px 0 0' }}>
+                    Upload any extra photos (couple, venue, parents, kids, ceremonies) — guests swipe through them below your schedule.
+                  </p>
+                </div>
                 <button
                   type="button"
-                  className="btn primary small"
-                  onClick={() => setPhotoModalOpen(true)}
+                  className={`btn small ${addons.extraPhotos ? '' : 'primary'}`}
+                  onClick={() => toggleAddon('extraPhotos')}
                 >
-                  {draftMedia.length > 0 || cfg.photos.length > 0 ? 'Manage Photos & Scenes →' : 'Open Photo Manager →'}
+                  {addons.extraPhotos ? '✓ Added (+₹49)' : `+ Add Slider (+${ADDON_CATALOG.extraPhotos.priceLabel})`}
                 </button>
               </div>
+
+              {addons.extraPhotos && (
+                <div style={{ marginTop: 12 }}>
+                  <div className="row" style={{ alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={uploading > 0 || cfg.photos.length >= maxPhotos}
+                      onChange={(e) => {
+                        addPhotos(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                    {uploading > 0 && <span className="muted small">Uploading {uploading}…</span>}
+                  </div>
+
+                  {cfg.photos.length > 0 && (
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+                      {cfg.photos.map((u, idx) => (
+                        <div
+                          key={`${u}-${idx}`}
+                          style={{
+                            position: 'relative',
+                            width: 84,
+                            borderRadius: 10,
+                            border: '1px solid var(--line)',
+                            background: '#fff',
+                            padding: 4,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 4,
+                          }}
+                        >
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: 6,
+                              left: 6,
+                              background: 'rgba(35,19,27,0.78)',
+                              color: '#fff',
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '1px 5px',
+                              borderRadius: 999,
+                            }}
+                          >
+                            #{idx + 1}
+                          </span>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={u}
+                            alt={`Photo ${idx + 1}`}
+                            style={{ width: '100%', height: 64, objectFit: 'cover', borderRadius: 7 }}
+                          />
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                            <button
+                              type="button"
+                              className="btn small"
+                              style={{ padding: '2px 5px', fontSize: 11 }}
+                              disabled={idx === 0}
+                              onClick={() => movePhoto(idx, -1)}
+                              title="Move left"
+                            >
+                              ←
+                            </button>
+                            <button
+                              type="button"
+                              className="btn small"
+                              style={{ padding: '2px 5px', fontSize: 11 }}
+                              disabled={idx === cfg.photos.length - 1}
+                              onClick={() => movePhoto(idx, 1)}
+                              title="Move right"
+                            >
+                              →
+                            </button>
+                            <button
+                              type="button"
+                              className="btn small danger"
+                              style={{ padding: '2px 5px', fontSize: 11 }}
+                              onClick={() => removePhotoAt(idx)}
+                              title="Remove photo"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -692,41 +951,111 @@ export default function CreateForm({
             </div>
 
             <div style={{ display: 'grid', gap: 8 }}>
-              <label
+              <div
                 style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 12,
                   padding: '10px 12px',
                   borderRadius: 10,
                   background: addons.videoBundle ? '#fdf2f5' : '#ffffff',
                   border: addons.videoBundle ? '1px solid rgba(125,31,61,0.4)' : '1px solid rgba(0,0,0,0.08)',
-                  cursor: 'pointer',
                 }}
               >
-                <span style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(addons.videoBundle)}
-                    onChange={() => toggleAddon('videoBundle')}
-                    style={{ marginTop: 3, width: 'auto' }}
-                  />
-                  <span>
-                    <strong>{ADDON_CATALOG.videoBundle.name}</strong>{' '}
-                    <span className="pill warn" style={{ fontSize: 11 }}>{ADDON_CATALOG.videoBundle.badge}</span>
-                    <span className="muted small" style={{ display: 'block' }}>
-                      {ADDON_CATALOG.videoBundle.description}
+                <label
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 12,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(addons.videoBundle)}
+                      onChange={() => toggleAddon('videoBundle')}
+                      style={{ marginTop: 3, width: 'auto' }}
+                    />
+                    <span>
+                      <strong>{ADDON_CATALOG.videoBundle.name}</strong>{' '}
+                      <span className="pill warn" style={{ fontSize: 11 }}>{ADDON_CATALOG.videoBundle.badge}</span>
+                      <span className="muted small" style={{ display: 'block' }}>
+                        {ADDON_CATALOG.videoBundle.description}
+                      </span>
                     </span>
                   </span>
-                </span>
-                <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <strong>+{ADDON_CATALOG.videoBundle.priceLabel}</strong>
-                  <span className="muted small" style={{ display: 'block', textDecoration: 'line-through' }}>
-                    ₹{ADDON_CATALOG.videoBundle.regularPrice}
+                  <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <strong>+{ADDON_CATALOG.videoBundle.priceLabel}</strong>
+                    <span className="muted small" style={{ display: 'block', textDecoration: 'line-through' }}>
+                      ₹{ADDON_CATALOG.videoBundle.regularPrice}
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+
+                {/* Inline Video Template Picker so user knows & chooses the exact video in the bundle */}
+                {addons.videoBundle && videoTemplates.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      paddingTop: 10,
+                      borderTop: '1px dashed rgba(125,31,61,0.22)',
+                    }}
+                  >
+                    <div className="muted small" style={{ marginBottom: 8, fontWeight: 600 }}>
+                      Choose which video template to include in your bundle:
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+                      {videoTemplates.map((v) => {
+                        const selected = (addons.videoTemplateId || videoTemplates[0]?.id) === v.id;
+                        return (
+                          <div
+                            key={v.id}
+                            onClick={() => selectBundleVideo(v.id)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') selectBundleVideo(v.id); }}
+                            style={{
+                              display: 'flex',
+                              gap: 10,
+                              alignItems: 'center',
+                              padding: 8,
+                              borderRadius: 10,
+                              background: '#fff',
+                              border: selected ? '2px solid #7d1f3d' : '1px solid var(--line)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <video
+                              src={v.videoUrl}
+                              muted
+                              loop
+                              autoPlay
+                              playsInline
+                              preload="metadata"
+                              style={{ width: 64, height: 48, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }}
+                            />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontWeight: 700, fontSize: 13 }}>{v.name}</div>
+                              <div className="muted" style={{ fontSize: 11.5 }}>{v.badge}</div>
+                              <a
+                                href={`/videos/${v.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                style={{ fontSize: 11.5, fontWeight: 600 }}
+                              >
+                                Preview video ↗
+                              </a>
+                            </div>
+                            <span style={{ fontSize: 16, color: selected ? '#7d1f3d' : '#ccc' }}>
+                              {selected ? '●' : '○'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <label
                 style={{
@@ -883,6 +1212,6 @@ export default function CreateForm({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

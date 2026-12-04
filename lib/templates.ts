@@ -13,7 +13,7 @@ export type { TemplateMeta, TemplateRecord, TemplateTier };
 
 const TEMPLATES_DIR = join(process.cwd(), 'data', 'templates');
 const TIERS: TemplateTier[] = ['free', 'silver', 'gold', 'platinum'];
-const DEFAULT_INCLUDED_PHOTOS = 5;
+const DEFAULT_INCLUDED_PHOTOS = 2;
 
 function defaultTemplatePrice(occasion: Occasion, tier: TemplateTier): number {
   if (tier === 'platinum') return 249;
