@@ -28,7 +28,6 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           <nav className="nav" aria-label="Main">
             <Link href="/templates">HTML Invites</Link>
             <Link href="/videos">Video Invites</Link>
-            <Link href="/pricing">{pricingOn ? 'Pricing' : 'Features'}</Link>
             <Link href="/guides">Guides</Link>
             <HeaderLocaleSwitcher />
             <HeaderAuthMenu />

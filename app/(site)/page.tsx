@@ -6,7 +6,7 @@ import { getSessionUser } from '@/lib/auth';
 import { getUpcomingForHomepage, type ReceivedInvitationItem } from '@/lib/received-invites';
 import { BRAND } from '@/lib/brand';
 import HomeCategoryExplorer from '@/components/HomeCategoryExplorer';
-import EventPassPricing from '@/components/EventPassPricing';
+import AddonsSection from '@/components/AddonsSection';
 import PersonalizeLocaleSection from '@/components/PersonalizeLocaleSection';
 import HomeVideoShowcase from '@/components/HomeVideoShowcase';
 import HappeningTodayBanner from '@/components/HappeningTodayBanner';
@@ -219,10 +219,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* One-Time Event Pass Pricing */}
-      <section className="section" id="pricing">
-        <EventPassPricing />
-      </section>
+      {/* Optional Add-Ons */}
+      <AddonsSection />
 
       {/* FAQ */}
       <section className="section">

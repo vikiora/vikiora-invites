@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
@@ -20,7 +20,6 @@ const ERROR_TEXT: Record<string, string> = {
 export default function AuthForm({ nextPath, initialError, googleEnabled }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [regChannel, setRegChannel] = useState<'email' | 'mobile'>('mobile');
 
   // Login fields
   const [identifier, setIdentifier] = useState('');
@@ -29,7 +28,6 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
 
   // Register fields
   const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
 
   const [busy, setBusy] = useState(false);
@@ -65,8 +63,7 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           displayName,
-          email: regChannel === 'email' ? email : email || undefined,
-          mobile: regChannel === 'mobile' ? mobile : mobile || undefined,
+          mobile,
           password,
         }),
       });
@@ -82,6 +79,50 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
 
   const nextQuery = `?next=${encodeURIComponent(nextPath)}`;
 
+  useEffect(() => {
+    function onMessage(e: MessageEvent) {
+      if (e.origin !== window.location.origin) return;
+      const data = e.data;
+      if (!data || data.type !== 'vikiora_oauth_done') return;
+      setBusy(false);
+      if (data.ok) {
+        router.push(data.next || nextPath);
+        router.refresh();
+      } else {
+        const code = String(data.error || 'google_failed');
+        setErr(ERROR_TEXT[code] || 'Google sign-in failed. Please try again.');
+      }
+    }
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [nextPath, router]);
+
+  function openGooglePopup() {
+    setErr('');
+    const w = 500;
+    const h = 620;
+    const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+    const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+    const url = `/api/auth/oauth/google?popup=1&next=${encodeURIComponent(nextPath)}`;
+    const win = window.open(
+      url,
+      'vikiora_google_oauth',
+      `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,status=no`,
+    );
+    if (!win) {
+      // Fallback to full redirect if popup was blocked by browser
+      window.location.href = `/api/auth/oauth/google${nextQuery}`;
+      return;
+    }
+    setBusy(true);
+    const timer = window.setInterval(() => {
+      if (win.closed) {
+        window.clearInterval(timer);
+        setBusy(false);
+      }
+    }, 500);
+  }
+
   return (
     <div className="auth-shell">
       <div className="panel auth-card">
@@ -93,12 +134,35 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
           Sign in with your <strong>Mobile Number</strong> (recommended) or Google to track all invitations you&apos;ve received, see today&apos;s functions at a glance, or create your own HTML &amp; video invites.
         </p>
 
-        {/* Google Sign-In */}
-        <div className="auth-social" style={{ gridTemplateColumns: '1fr' }}>
-          <a
-            className="btn auth-social-btn"
-            style={{ width: '100%', justifyContent: 'center' }}
-            href={`/api/auth/oauth/google${nextQuery}`}
+        {/* Mode Switch Tabs */}
+        <div className="auth-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            className={`auth-tab ${mode === 'login' ? 'active' : ''}`}
+            onClick={() => { setMode('login'); setErr(''); }}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'register'}
+            className={`auth-tab ${mode === 'register' ? 'active' : ''}`}
+            onClick={() => { setMode('register'); setErr(''); }}
+          >
+            Create Account
+          </button>
+        </div>
+
+        {/* Google Sign-In (Popup Modal) */}
+        <div className="auth-social">
+          <button
+            type="button"
+            className="auth-social-btn"
+            disabled={busy}
+            onClick={openGooglePopup}
             title={googleEnabled ? 'Continue with Google' : 'Google OAuth (configure GOOGLE_CLIENT_ID to activate)'}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -108,33 +172,11 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
               <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.3 0 3.24 2.7 1.27 6.64l3.98 3.08c.95-2.85 3.61-4.97 6.75-4.97z"/>
             </svg>
             <span>Continue with Google</span>
-          </a>
+          </button>
         </div>
 
         <div className="auth-divider">
-          <span>or use Email or Mobile Number &amp; Password</span>
-        </div>
-
-        {/* Mode Switch Tabs */}
-        <div className="pm-tabs" role="tablist" style={{ marginBottom: 14 }}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'login'}
-            className={`pm-tab ${mode === 'login' ? 'active' : ''}`}
-            onClick={() => { setMode('login'); setErr(''); }}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'register'}
-            className={`pm-tab ${mode === 'register' ? 'active' : ''}`}
-            onClick={() => { setMode('register'); setErr(''); }}
-          >
-            Create Account
-          </button>
+          <span>or with Mobile Number &amp; Password</span>
         </div>
 
         {err && (
@@ -146,12 +188,12 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
         {mode === 'login' ? (
           <form onSubmit={submitLogin}>
             <div className="field">
-              <label htmlFor="auth-id">Email Address or Mobile Number</label>
+              <label htmlFor="auth-id">WhatsApp Mobile Number</label>
               <input
                 id="auth-id"
-                type="text"
-                autoComplete="username"
-                placeholder="you@example.com or +91 9876543210"
+                type="tel"
+                autoComplete="tel"
+                placeholder="+91 9876543210"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
@@ -172,7 +214,7 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
                 />
                 <button
                   type="button"
-                  className="btn small"
+                  className="auth-pw-toggle"
                   onClick={() => setShowPw((s) => !s)}
                 >
                   {showPw ? 'Hide' : 'Show'}
@@ -182,8 +224,7 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
 
             <button
               type="submit"
-              className="btn primary"
-              style={{ width: '100%', marginTop: 18 }}
+              className="btn primary auth-submit"
               disabled={busy}
             >
               {busy ? 'Signing in…' : 'Sign In & Continue'}
@@ -204,76 +245,20 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
               />
             </div>
 
-            <div className="row" style={{ gap: 8, marginTop: 12 }}>
-              <button
-                type="button"
-                className={`btn small ${regChannel === 'mobile' ? 'primary' : ''}`}
-                onClick={() => setRegChannel('mobile')}
-              >
-                Use Mobile Number (Recommended)
-              </button>
-              <button
-                type="button"
-                className={`btn small ${regChannel === 'email' ? 'primary' : ''}`}
-                onClick={() => setRegChannel('email')}
-              >
-                Use Email
-              </button>
+            <div className="field">
+              <label htmlFor="reg-mobile">
+                WhatsApp Mobile Number <span className="hint">(must be your WhatsApp number)</span>
+              </label>
+              <input
+                id="reg-mobile"
+                type="tel"
+                autoComplete="tel"
+                placeholder="+91 9876543210"
+                required
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value)}
+              />
             </div>
-
-            {regChannel === 'email' ? (
-              <>
-                <div className="field">
-                  <label htmlFor="reg-email">Email Address</label>
-                  <input
-                    id="reg-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="reg-mob-opt">Mobile Number <span className="hint">(optional — lets you sign in with mobile too)</span></label>
-                  <input
-                    id="reg-mob-opt"
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder="+91 9876543210"
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="field">
-                  <label htmlFor="reg-mobile">Mobile Number</label>
-                  <input
-                    id="reg-mobile"
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder="+91 9876543210"
-                    required
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="reg-email-opt">Email Address <span className="hint">(optional)</span></label>
-                  <input
-                    id="reg-email-opt"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-              </>
-            )}
 
             <div className="field">
               <label htmlFor="reg-pw">Create Password <span className="hint">(min 6 characters)</span></label>
@@ -290,7 +275,7 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
                 />
                 <button
                   type="button"
-                  className="btn small"
+                  className="auth-pw-toggle"
                   onClick={() => setShowPw((s) => !s)}
                 >
                   {showPw ? 'Hide' : 'Show'}
@@ -300,8 +285,7 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
 
             <button
               type="submit"
-              className="btn primary"
-              style={{ width: '100%', marginTop: 18 }}
+              className="btn primary auth-submit"
               disabled={busy}
             >
               {busy ? 'Creating account…' : 'Create Account & Continue'}

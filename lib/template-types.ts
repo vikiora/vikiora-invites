@@ -6,6 +6,8 @@ export type TemplateRecord = {
   occasion: import('./types').Occasion;
   tier: import('./occasions').TemplateTier;
   priceInr: number;
+  originalPriceInr: number;
+  discountPct: number;
   includedPhotos: number;
   description: string;
   colors: string[];

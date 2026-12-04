@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTemplates } from '@/lib/templates';
 import TemplateGallery from '@/components/TemplateGallery';
+import AddonsSection from '@/components/AddonsSection';
 import AdSlot from '@/components/AdSlot';
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,9 @@ export default async function Templates({ searchParams }: { searchParams: Promis
 
       <TemplateGallery templates={templates} initialOccasion={occasion} />
 
-      <div className="panel" style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+      <AddonsSection />
+
+      <div className="panel" style={{ marginTop: 28, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
         <div>
           <h3 style={{ marginBottom: 4 }}>Want to preview with your own names?</h3>
           <p className="muted" style={{ margin: 0 }}>Open the editor, type your details, and switch between all {templates.length} templates live.</p>

@@ -15,21 +15,43 @@ function decodeJwtPayload(jwt: string): Record<string, any> | null {
   }
 }
 
-async function handleCallback(provider: string, code: string, state: string, appleUserJson?: string) {
-  const base = siteUrl();
+function resolveOrigin(req: Request): string {
+  try {
+    const u = new URL(req.url);
+    if (u.origin && u.origin !== 'null') return u.origin.replace(/\/$/, '');
+  } catch { /* fall back */ }
+  return siteUrl();
+}
+
+function popupHtml(payload: { ok: boolean; next?: string; error?: string }, headers?: Headers): Response {
+  const safeJson = JSON.stringify({ type: 'vikiora_oauth_done', ...payload }).replace(/</g, '\\u003c');
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Signing in…</title></head><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#fcf8f3;color:#23131b"><p>${payload.ok ? 'Signed in! Returning to Vikiora…' : 'Sign-in could not be completed. Closing…'}</p><script>try{if(window.opener){window.opener.postMessage(${safeJson},window.location.origin);window.close();}else{window.location.replace(${JSON.stringify(payload.ok ? (payload.next || '/account') : `/login?error=${payload.error || 'oauth_failed'}`)});}}catch(e){window.close();}</script></body></html>`;
+  const h = headers || new Headers();
+  h.set('content-type', 'text/html; charset=utf-8');
+  return new Response(html, { status: 200, headers: h });
+}
+
+async function handleCallback(base: string, provider: string, code: string, state: string, appleUserJson?: string) {
   const store = await cookies();
   const expectedState = store.get('vk_oauth_state')?.value || '';
 
   let next = '/create';
+  let popup = false;
   if (state) {
     try {
       const parsed = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
       next = safeNextPath(parsed?.next, '/create');
+      popup = Boolean(parsed?.popup);
     } catch { /* ignore */ }
   }
 
+  const fail = (errorCode: string) =>
+    popup
+      ? popupHtml({ ok: false, error: errorCode })
+      : Response.redirect(`${base}/login?error=${errorCode}&next=${encodeURIComponent(next)}`, 302);
+
   if (!code || !state || state !== expectedState) {
-    return Response.redirect(`${base}/login?error=oauth_state_mismatch&next=${encodeURIComponent(next)}`, 302);
+    return fail('oauth_state_mismatch');
   }
 
   try {
@@ -48,14 +70,14 @@ async function handleCallback(provider: string, code: string, state: string, app
       });
       const tokenData = await tokenRes.json();
       if (!tokenRes.ok || !tokenData.access_token) {
-        return Response.redirect(`${base}/login?error=google_failed&next=${encodeURIComponent(next)}`, 302);
+        return fail('google_failed');
       }
       const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
         headers: { authorization: `Bearer ${tokenData.access_token}` },
       });
       const profile = await profileRes.json();
       if (!profile?.sub) {
-        return Response.redirect(`${base}/login?error=google_failed&next=${encodeURIComponent(next)}`, 302);
+        return fail('google_failed');
       }
       const user = await upsertOAuthUser({
         provider: 'google',
@@ -64,9 +86,13 @@ async function handleCallback(provider: string, code: string, state: string, app
         displayName: profile.name || profile.email?.split('@')[0] || 'Host',
         avatarUrl: profile.picture || null,
       });
-      const headers = new Headers({ location: `${base}${next}` });
+      const headers = new Headers();
       headers.append('set-cookie', buildSessionCookieHeader(user.id));
       headers.append('set-cookie', 'vk_oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+      if (popup) {
+        return popupHtml({ ok: true, next }, headers);
+      }
+      headers.set('location', `${base}${next}`);
       return new Response(null, { status: 302, headers });
     }
 
@@ -116,13 +142,14 @@ async function handleCallback(provider: string, code: string, state: string, app
 export async function GET(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
   const { searchParams } = new URL(req.url);
-  return handleCallback(provider, searchParams.get('code') || '', searchParams.get('state') || '');
+  return handleCallback(resolveOrigin(req), provider, searchParams.get('code') || '', searchParams.get('state') || '');
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
   const form = await req.formData().catch(() => null);
   return handleCallback(
+    resolveOrigin(req),
     provider,
     String(form?.get('code') || ''),
     String(form?.get('state') || ''),

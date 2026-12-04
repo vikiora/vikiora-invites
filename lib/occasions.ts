@@ -7,8 +7,12 @@ export type TemplateMeta = {
   name: string;
   occasion: Occasion;
   tier: TemplateTier;
-  /** Direct one-time price in INR shown on every template card */
+  /** Direct one-time discounted price in INR shown on every template card (0 = Free) */
   priceInr: number;
+  /** Original (anchor) price in INR before discount (0 = Free) */
+  originalPriceInr: number;
+  /** Percentage discount badge (e.g. 60 for "60% OFF") */
+  discountPct: number;
   /** Photo uploads included in the base template price */
   includedPhotos: number;
   description: string;

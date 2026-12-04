@@ -5,6 +5,7 @@ export default function TemplateCard({ tpl }: { tpl: TemplateMeta }) {
   const c1 = tpl.colors[0] || '#6b1426';
   const c2 = tpl.colors[1] || '#c89b42';
   const c3 = tpl.colors[2] || '#fff8ec';
+  const isFree = tpl.priceInr <= 0;
 
   return (
     <article className="tcard">
@@ -16,14 +17,13 @@ export default function TemplateCard({ tpl }: { tpl: TemplateMeta }) {
       >
         <span
           className="tcard-badge"
-          style={{
-            background: '#1e1612',
-            color: '#fff8ec',
-            fontWeight: 700,
-            letterSpacing: '0.02em',
-          }}
+          style={
+            isFree
+              ? { background: '#1f7a4d', color: '#ffffff', fontWeight: 700 }
+              : { background: '#1e1612', color: '#fff8ec', fontWeight: 700, letterSpacing: '0.02em' }
+          }
         >
-          ₹{tpl.priceInr} · One-Time
+          {isFree ? 'FREE' : `${tpl.discountPct}% OFF`}
         </span>
         <div
           className="mini-art"
@@ -58,9 +58,48 @@ export default function TemplateCard({ tpl }: { tpl: TemplateMeta }) {
           <span className="tcard-occ">{OCCASION_LABEL[tpl.occasion]}</span>
         </div>
         <p>{tpl.description}</p>
-        <div className="muted small" style={{ marginBottom: 10 }}>
-          <strong>₹{tpl.priceInr}</strong> one-time · Free preview · {tpl.includedPhotos} photos included
+
+        {/* Direct Base Price (Free or Original + Discounted ~60% OFF) */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: 8,
+            flexWrap: 'wrap',
+            marginBottom: 4,
+          }}
+        >
+          {isFree ? (
+            <strong style={{ fontSize: 20, color: '#1f7a4d' }}>Free</strong>
+          ) : (
+            <>
+              <strong style={{ fontSize: 21, color: '#23131b' }}>₹{tpl.priceInr}</strong>
+              {tpl.originalPriceInr > tpl.priceInr && (
+                <span className="muted" style={{ fontSize: 14, textDecoration: 'line-through' }}>
+                  ₹{tpl.originalPriceInr}
+                </span>
+              )}
+              {tpl.discountPct > 0 && (
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background: '#e5f5ec',
+                    color: '#1b6b43',
+                  }}
+                >
+                  {tpl.discountPct}% OFF
+                </span>
+              )}
+            </>
+          )}
         </div>
+        <div className="muted small" style={{ marginBottom: 12 }}>
+          Free live preview · {tpl.includedPhotos} photos included · One-time
+        </div>
+
         <div className="tcard-actions">
           <Link className="btn small" href={`/demo/${tpl.id}`}>Live Demo</Link>
           <Link className="btn small primary" href={`/create?template=${tpl.id}`}>Customize Free</Link>

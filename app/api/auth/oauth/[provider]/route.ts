@@ -5,18 +5,27 @@ import { siteUrl } from '@/lib/util';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function resolveOrigin(req: Request): string {
+  try {
+    const u = new URL(req.url);
+    if (u.origin && u.origin !== 'null') return u.origin.replace(/\/$/, '');
+  } catch { /* fall back */ }
+  return siteUrl();
+}
+
 export async function GET(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
   const { searchParams } = new URL(req.url);
   const next = safeNextPath(searchParams.get('next'), '/create');
-  const base = siteUrl();
+  const popup = searchParams.get('popup') === '1';
+  const base = resolveOrigin(req);
 
   if (provider !== 'google' && provider !== 'apple') {
     return Response.redirect(`${base}/login?error=unsupported_provider&next=${encodeURIComponent(next)}`, 302);
   }
 
   const statePayload = Buffer.from(
-    JSON.stringify({ n: crypto.randomBytes(12).toString('hex'), next }),
+    JSON.stringify({ n: crypto.randomBytes(12).toString('hex'), next, popup }),
     'utf8',
   ).toString('base64url');
   const secureFlag = base.startsWith('https://') ? '; Secure' : '';

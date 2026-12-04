@@ -23,6 +23,7 @@ import {
   resolveLastEventDate,
   validateRescheduleWindow,
 } from '@/lib/expiry';
+import { loadInviteDraft, mergeDraftIntoConfig, saveInviteDraft } from '@/lib/draft-cache';
 import type { InviteAddons, InviteConfig, PlanId } from '@/lib/types';
 
 function blank(tpl: TemplateMeta): InviteConfig {
@@ -160,11 +161,61 @@ export default function CreateForm({
     }));
   };
 
+  const [draftHydrated, setDraftHydrated] = useState(Boolean(editKey));
+
   useEffect(() => {
     try {
       setSaved(JSON.parse(localStorage.getItem('my-invitations') || '[]'));
     } catch { /* storage blocked */ }
   }, []);
+
+  // Auto-fill from session cache when creating a new invite (or switching occasion)
+  useEffect(() => {
+    if (editKey) return;
+    const cached = loadInviteDraft(startTpl.occasion);
+    if (cached) {
+      setCfg((prev) => mergeDraftIntoConfig(prev, cached));
+      if (cached.ownerName && !initialOwnerName) setOwnerName(cached.ownerName);
+      if (cached.ownerPhone && !initialOwnerPhone) setOwnerPhone(cached.ownerPhone);
+    }
+    setDraftHydrated(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editKey, startTpl.occasion]);
+
+  // Continuously save user inputs to session cache so switching templates or viewing demos auto-fills
+  useEffect(() => {
+    if (editKey || !draftHydrated) return;
+    saveInviteDraft(cfg.occasion, {
+      names: cfg.names,
+      parents: cfg.parents,
+      age: cfg.age,
+      hostLine: cfg.hostLine,
+      dateTime: cfg.dateTime,
+      venue: cfg.venue,
+      events: cfg.events,
+      closingLine: cfg.closingLine,
+      hashtag: cfg.hashtag,
+      music: cfg.music,
+      ownerName,
+      ownerPhone,
+    });
+  }, [
+    editKey,
+    draftHydrated,
+    cfg.occasion,
+    cfg.names,
+    cfg.parents,
+    cfg.age,
+    cfg.hostLine,
+    cfg.dateTime,
+    cfg.venue,
+    cfg.events,
+    cfg.closingLine,
+    cfg.hashtag,
+    cfg.music,
+    ownerName,
+    ownerPhone,
+  ]);
 
   // Keep new invitations synced with global Country & Language selector without resetting template or form fields
   useEffect(() => {
@@ -210,7 +261,8 @@ export default function CreateForm({
     if (!next) return;
     setReplayKey(0);
     if (next.occasion === cfg.occasion) { set('template', id); return; }
-    setCfg({ ...blank(next), language: cfg.language });
+    const cached = loadInviteDraft(next.occasion);
+    setCfg(mergeDraftIntoConfig({ ...blank(next), language: cfg.language }, cached));
   };
 
   async function addPhotos(files: FileList | null) {

@@ -18,12 +18,20 @@ const DEFAULT_INCLUDED_PHOTOS = 5;
 function defaultTemplatePrice(occasion: Occasion, tier: TemplateTier): number {
   if (tier === 'platinum') return 249;
   if (occasion === 'wedding') {
-    if (tier === 'gold') return 199;
-    if (tier === 'silver') return 199;
+    if (tier === 'gold' || tier === 'silver') return 199;
     return 149;
   }
   if (occasion === 'anniversary' || occasion === 'engagement') return 149;
   return 99;
+}
+
+/** Computes a clean ~60% off anchor MRP ending in 99 (e.g., ₹99 -> ₹249, ₹149 -> ₹399, ₹199 -> ₹499, ₹249 -> ₹599). */
+function computeOriginalPrice(priceInr: number): { originalPriceInr: number; discountPct: number } {
+  if (priceInr <= 0) return { originalPriceInr: 0, discountPct: 0 };
+  const raw = Math.ceil((priceInr / 0.4) / 50) * 50 - 1; // ~60% off, ending in 49 or 99
+  const originalPriceInr = Math.max(priceInr + 100, raw);
+  const discountPct = Math.round(((originalPriceInr - priceInr) / originalPriceInr) * 100);
+  return { originalPriceInr, discountPct };
 }
 
 function parseHeader(fileName: string, html: string): TemplateRecord | null {
@@ -49,10 +57,18 @@ function parseHeader(fileName: string, html: string): TemplateRecord | null {
     .map((c) => c.trim())
     .filter((c) => /^#[0-9a-f]{3,8}$/i.test(c));
 
-  const parsedPrice = fields.price ? Number(fields.price) : NaN;
-  const priceInr = Number.isFinite(parsedPrice) && parsedPrice > 0
+  const parsedPrice = fields.price !== undefined ? Number(fields.price) : NaN;
+  const priceInr = Number.isFinite(parsedPrice) && parsedPrice >= 0
     ? Math.round(parsedPrice)
     : defaultTemplatePrice(occasion, tier);
+  const parsedOrig = fields.originalprice ? Number(fields.originalprice) : NaN;
+  const computed = computeOriginalPrice(priceInr);
+  const originalPriceInr = Number.isFinite(parsedOrig) && parsedOrig > priceInr
+    ? Math.round(parsedOrig)
+    : computed.originalPriceInr;
+  const discountPct = priceInr > 0 && originalPriceInr > priceInr
+    ? Math.round(((originalPriceInr - priceInr) / originalPriceInr) * 100)
+    : 0;
   const parsedPhotos = fields.photos ? Number(fields.photos) : NaN;
   const includedPhotos = Number.isFinite(parsedPhotos) && parsedPhotos > 0
     ? Math.round(parsedPhotos)
@@ -64,6 +80,8 @@ function parseHeader(fileName: string, html: string): TemplateRecord | null {
     occasion,
     tier,
     priceInr,
+    originalPriceInr,
+    discountPct,
     includedPhotos,
     description,
     colors: colors.length ? colors : ['#7d1f3d', '#b8893a', '#fffaf3'],
@@ -106,8 +124,8 @@ export function getAllTemplateRecords(): TemplateRecord[] {
 }
 
 export function getTemplates(): TemplateMeta[] {
-  return loadAll().map(({ id, name, occasion, tier, priceInr, includedPhotos, description, colors }) => ({
-    id, name, occasion, tier, priceInr, includedPhotos, description, colors,
+  return loadAll().map(({ id, name, occasion, tier, priceInr, originalPriceInr, discountPct, includedPhotos, description, colors }) => ({
+    id, name, occasion, tier, priceInr, originalPriceInr, discountPct, includedPhotos, description, colors,
   }));
 }
 
