@@ -9,7 +9,8 @@
     "start": "next start",
     "cf:build": "node scripts/bundle-templates.mjs && opennextjs-cloudflare build",
     "cf:deploy": "node scripts/bundle-templates.mjs && opennextjs-cloudflare build && wrangler deploy",
-    "test:flow": "node scripts/flow-test.mjs"
+    "test:flow": "node scripts/flow-test.mjs",
+    "test:rsvp": "node scripts/wa-rsvp-test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",

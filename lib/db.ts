@@ -112,14 +112,19 @@ const SCHEMA = [
     side_group        VARCHAR(60)   DEFAULT NULL,
     custom_note       VARCHAR(200)  DEFAULT NULL,
     invite_code       VARCHAR(32)   DEFAULT NULL,
+    max_headcount     INTEGER       NOT NULL DEFAULT 1,
+    source            VARCHAR(16)   NOT NULL DEFAULT 'imported',
     is_unlisted       SMALLINT      NOT NULL DEFAULT 0,
     sent_on           TIMESTAMPTZ   DEFAULT NULL,
     sent_via          VARCHAR(20)   DEFAULT NULL,
     open_count        INTEGER       NOT NULL DEFAULT 0,
+    opened_at         TIMESTAMPTZ   DEFAULT NULL,
     last_opened_on    TIMESTAMPTZ   DEFAULT NULL,
     reply_status      VARCHAR(16)   DEFAULT NULL,
     headcount         INTEGER       DEFAULT NULL,
+    rsvp_events       JSONB         DEFAULT NULL,
     rsvp_note         VARCHAR(500)  DEFAULT NULL,
+    rsvp_source       VARCHAR(20)   DEFAULT NULL,
     rsvp_on           TIMESTAMPTZ   DEFAULT NULL,
     created_on        TIMESTAMPTZ   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_on        TIMESTAMPTZ   DEFAULT NULL,
@@ -255,17 +260,31 @@ async function resolveEnv(key: string): Promise<string | undefined> {
   }
 }
 
+const GUEST_MIGRATIONS = [
+  `ALTER TABLE r_invitation_guest ADD COLUMN IF NOT EXISTS max_headcount INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE r_invitation_guest ADD COLUMN IF NOT EXISTS source VARCHAR(16) NOT NULL DEFAULT 'imported'`,
+  `ALTER TABLE r_invitation_guest ADD COLUMN IF NOT EXISTS opened_at TIMESTAMPTZ DEFAULT NULL`,
+  `ALTER TABLE r_invitation_guest ADD COLUMN IF NOT EXISTS rsvp_events JSONB DEFAULT NULL`,
+  `ALTER TABLE r_invitation_guest ADD COLUMN IF NOT EXISTS rsvp_source VARCHAR(20) DEFAULT NULL`,
+];
+
 async function ensureNeonSchema(url: string): Promise<void> {
   if (!g.__schemaReady) {
     g.__schemaReady = (async () => {
       const { neon } = await import('@neondatabase/serverless');
       const sql = neon(url);
-      const check = await sql.query(`SELECT to_regclass('public.r_scene_media') AS ok`);
-      if (check?.[0]?.ok) return;
+      const check = await sql.query(
+        `SELECT column_name FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'r_invitation_guest' AND column_name = 'rsvp_source'`,
+      );
+      if (check?.length) return;
       const directUrl = (await resolveEnv('DATABASE_URL_UNPOOLED')) || url;
       const ddlSql = directUrl === url ? sql : neon(directUrl);
       for (const stmt of SCHEMA) {
         await ddlSql.query(stmt);
+      }
+      for (const mig of GUEST_MIGRATIONS) {
+        await ddlSql.query(mig);
       }
     })().catch((err) => {
       g.__schemaReady = undefined;
@@ -382,3 +401,36 @@ export const getGuestById = (invitationId: string | number, guestId: string | nu
     [invitationId, guestId],
   );
 };
+
+export type TokenGuestRow = {
+  id: string;
+  invitation_id: string;
+  guest_name: string;
+  side_group: string | null;
+  custom_note: string | null;
+  invite_code: string;
+  max_headcount: number;
+  source: string;
+  is_unlisted: number;
+  open_count: number;
+  opened_at: string | null;
+  last_opened_on: string | null;
+  reply_status: 'yes' | 'no' | 'maybe' | null;
+  headcount: number | null;
+  rsvp_events: string[] | null;
+  rsvp_note: string | null;
+  rsvp_source: string | null;
+  rsvp_on: string | null;
+};
+
+export const getGuestByToken = (token: string) =>
+  one<TokenGuestRow>(
+    `SELECT id, invitation_id, guest_name, side_group, custom_note, invite_code,
+            COALESCE(max_headcount, 1) AS max_headcount,
+            COALESCE(source, 'imported') AS source,
+            is_unlisted, open_count, opened_at, last_opened_on,
+            reply_status, headcount, rsvp_events, rsvp_note, rsvp_source, rsvp_on
+       FROM r_invitation_guest
+      WHERE invite_code = $1`,
+    [token],
+  );

@@ -11,33 +11,46 @@ export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 export const alt = 'Invitation';
 
-type FontSpec = { name: string; data: Buffer; style: 'normal'; weight: 400 };
+import { siteUrl } from '@/lib/util';
+
+type FontSpec = { name: string; data: Buffer | ArrayBuffer; style: 'normal'; weight: 400 };
 let cachedFonts: FontSpec[] | undefined;
 
-function getOgFonts(): FontSpec[] {
+async function getOgFonts(): Promise<FontSpec[]> {
   if (cachedFonts !== undefined) return cachedFonts;
   const list: FontSpec[] = [];
-  const load = (name: string, file: string) => {
+  const load = async (name: string, file: string) => {
     try {
       const data = readFileSync(join(process.cwd(), 'public', 'fonts', file));
       list.push({ name, data, style: 'normal', weight: 400 });
-    } catch { /* optional fallback */ }
+      return;
+    } catch {
+      /* fallback to HTTPS fetch on Cloudflare Workers */
+    }
+    try {
+      const res = await fetch(`${siteUrl()}/fonts/${file}`);
+      if (res.ok) {
+        list.push({ name, data: await res.arrayBuffer(), style: 'normal', weight: 400 });
+      }
+    } catch {
+      /* optional fallback */
+    }
   };
-  load('NotoLatin', 'NotoSans-Regular.ttf');
-  load('NotoDevanagari', 'NotoSansDevanagari-Regular.ttf');
+  await load('NotoLatin', 'NotoSans-Regular.ttf');
+  await load('NotoDevanagari', 'NotoSansDevanagari-Regular.ttf');
   cachedFonts = list;
   return list;
 }
 
 /**
- * The cover image WhatsApp shows. 1200x630, a small PNG (well under Meta's 600 KB limit).
- * Bundles NotoSans-Regular.ttf and NotoSansDevanagari-Regular.ttf so both Latin and Devanagari render cleanly offline.
+ * The cover image WhatsApp shows. 1200x630, a small PNG (well under Meta's 300 KB limit).
+ * Bundles NotoSans-Regular.ttf and NotoSansDevanagari-Regular.ttf so both Latin and Devanagari render cleanly.
  */
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const inv = await getInvitationBySlug(slug);
   if (inv && isInvitationExpired(inv)) {
-    const fonts = getOgFonts();
+    const fonts = await getOgFonts();
     const fontFamily = fonts.length ? `${fonts.map((f) => f.name).join(', ')}, sans-serif` : 'sans-serif';
     const title = inv.event_title || buildEventTitle(inv.config);
     return new ImageResponse(
@@ -84,7 +97,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     }).format(new Date(inv.config.dateTime))
     : '';
   const gold = colors[1] ?? '#e4c98f';
-  const fonts = getOgFonts();
+  const fonts = await getOgFonts();
   const fontFamily = fonts.length ? `${fonts.map((f) => f.name).join(', ')}, sans-serif` : 'sans-serif';
 
   return new ImageResponse(

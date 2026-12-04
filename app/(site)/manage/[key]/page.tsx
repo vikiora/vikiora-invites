@@ -13,46 +13,79 @@ import AdSlot from '@/components/AdSlot';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Manage invitation', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 
+function fmtEventDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'short',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(iso));
+  } catch {
+    return '';
+  }
+}
+
 export default async function Manage({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ new?: string }> }) {
   const { key } = await params;
   const { new: isNew } = await searchParams;
   const inv = await getInvitationByKey(key);
   if (!inv) notFound();
 
-  const guests = await q<any>(
+  const rows = await q<any>(
     `SELECT id, guest_name AS name, side_group AS relationship, whatsapp_number AS phone,
-            custom_note, sent_on AS sent_at, sent_via, invite_code AS code,
-            open_count AS opens, last_opened_on AS last_open,
-            reply_status AS reply, headcount AS people, rsvp_note AS note
+            custom_note, COALESCE(max_headcount, 1) AS max_headcount,
+            COALESCE(source, 'imported') AS source, is_unlisted,
+            sent_on AS sent_at, sent_via, invite_code AS code,
+            open_count AS opens, opened_at, last_opened_on AS last_open,
+            reply_status AS reply, headcount AS people, rsvp_events,
+            rsvp_note AS note, rsvp_source, rsvp_on AS responded_at
        FROM r_invitation_guest
-      WHERE invitation_id = $1 AND is_unlisted = 0
-      ORDER BY created_on, guest_name`,
+      WHERE invitation_id = $1
+      ORDER BY created_on ASC, guest_name ASC`,
     [inv.id],
   );
-  const others = await q<any>(
-    `SELECT id, guest_name AS name, reply_status AS reply, headcount AS people, rsvp_note AS note, rsvp_on AS created_at
-       FROM r_invitation_guest
-      WHERE invitation_id = $1 AND is_unlisted = 1 AND reply_status IS NOT NULL
-      ORDER BY rsvp_on DESC`,
-    [inv.id],
-  );
+
+  const mapLine = (g: any): GuestLine => ({
+    id: String(g.id),
+    name: g.name,
+    relationship: g.relationship ?? null,
+    phone: g.phone ?? null,
+    customNote: g.custom_note ?? null,
+    maxHeadcount: Number(g.max_headcount ?? 1),
+    source: g.source || (Number(g.is_unlisted) === 1 ? 'self_added' : 'imported'),
+    code: g.code || '',
+    sentAt: g.sent_at ? new Date(g.sent_at).toISOString() : null,
+    sentVia: g.sent_via ?? null,
+    opens: Number(g.opens ?? 0),
+    openedAt: g.opened_at ? new Date(g.opened_at).toISOString() : null,
+    lastOpen: g.last_open ? new Date(g.last_open).toISOString() : null,
+    reply: g.reply ?? null,
+    people: g.people !== null && g.people !== undefined ? Number(g.people) : null,
+    rsvpEvents: Array.isArray(g.rsvp_events) ? g.rsvp_events : [],
+    note: g.note ?? null,
+    rsvpSource: g.rsvp_source ?? null,
+    respondedAt: g.responded_at ? new Date(g.responded_at).toISOString() : null,
+  });
+
+  const lines: GuestLine[] = rows.filter((r: any) => Number(r.is_unlisted) === 0 && r.source !== 'self_added').map(mapLine);
+  const selfAdded: GuestLine[] = rows.filter((r: any) => Number(r.is_unlisted) === 1 || r.source === 'self_added').map(mapLine);
+  const rest: OtherReply[] = selfAdded
+    .filter((o) => !!o.reply)
+    .map((o) => ({ id: o.id, name: o.name, reply: o.reply || 'yes', people: o.people ?? 1, note: o.note }));
+
   const st = await stats(inv.id);
   const inviteUrl = `${siteUrl()}/invite/${inv.slug}`;
   const qr = await QRCode.toDataURL(inviteUrl, { margin: 1, width: 320 });
 
-  const lines: GuestLine[] = guests.map((g: any) => ({
-    id: String(g.id), name: g.name, relationship: g.relationship, phone: g.phone, customNote: g.custom_note ?? null, code: g.code,
-    sentAt: g.sent_at ? new Date(g.sent_at).toISOString() : null,
-    sentVia: g.sent_via ?? null,
-    opens: Number(g.opens ?? 0), lastOpen: g.last_open ? new Date(g.last_open).toISOString() : null,
-    reply: g.reply ?? null, people: g.people ?? null, note: g.note ?? null,
-  }));
-  const rest: OtherReply[] = others.map((o: any) => ({ id: String(o.id), name: o.name, reply: o.reply, people: o.people ?? 1, note: o.note }));
-
   const pricingEnabled = isPricingEnabled();
   const planId = effectivePlanId(inv.plan);
   const eventTitle = inv.event_title || buildEventTitle(inv.config);
-  const apiBlastsUsed = Number((inv as unknown as { api_blasts_used?: number }).api_blasts_used ?? 0);
+  const hostNames = inv.config.names.join(' & ');
+  const eventDate = fmtEventDate(inv.config.dateTime);
+  const eventFunctions = (inv.config.events || []).map((e) => e.name).filter(Boolean);
 
   return (
     <Dashboard
@@ -62,13 +95,15 @@ export default async function Manage({ params, searchParams }: { params: Promise
       plan={planId}
       pricingEnabled={pricingEnabled}
       occasion={inv.occasion}
-      title={inv.config.names.join(' & ')}
+      title={hostNames}
       eventTitle={eventTitle}
+      eventDate={eventDate}
+      eventFunctions={eventFunctions}
       eventName={inv.config.events[0]?.name ?? 'the celebration'}
-      apiBlastsUsed={apiBlastsUsed}
       inviteUrl={inviteUrl}
       qr={qr}
       guests={lines}
+      selfAdded={selfAdded}
       others={rest}
       stats={st}
       payMode={paymentMode()}

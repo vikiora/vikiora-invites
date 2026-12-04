@@ -12,21 +12,27 @@ export type GuestLine = {
   relationship: string | null;
   phone: string | null;
   customNote: string | null;
+  maxHeadcount: number;
+  source: string;
   sentAt: string | null;
   sentVia: string | null;
   code: string;
   opens: number;
+  openedAt: string | null;
   lastOpen: string | null;
   reply: string | null;
   people: number | null;
+  rsvpEvents: string[];
   note: string | null;
+  rsvpSource: string | null;
+  respondedAt: string | null;
 };
 export type OtherReply = { id: string; name: string; reply: string; people: number; note: string | null };
 type Stats = { guests: number; openedGuests: number; views: number; yes: number; yesPeople: number; no: number; maybe: number };
 
 type Props = {
-  manageKey: string; isNew: boolean; slug: string; plan: PlanId; pricingEnabled: boolean; occasion: Occasion; title: string; eventTitle: string; eventName: string;
-  apiBlastsUsed: number; inviteUrl: string; qr: string; guests: GuestLine[]; others: OtherReply[]; stats: Stats; payMode: 'mock' | 'razorpay' | 'off'; adNode: ReactNode;
+  manageKey: string; isNew: boolean; slug: string; plan: PlanId; pricingEnabled: boolean; occasion: Occasion; title: string; eventTitle: string; eventDate: string; eventFunctions: string[]; eventName: string;
+  inviteUrl: string; qr: string; guests: GuestLine[]; selfAdded: GuestLine[]; others: OtherReply[]; stats: Stats; payMode: 'mock' | 'razorpay' | 'off'; adNode: ReactNode;
 };
 
 const replyPill = (r: string | null) =>
@@ -174,11 +180,14 @@ export default function Dashboard(p: Props) {
       <GuestManager
         manageKey={p.manageKey}
         slug={p.slug}
+        hostNames={p.title}
         eventTitle={p.eventTitle}
+        eventDate={p.eventDate}
+        eventFunctions={p.eventFunctions}
         siteOrigin={p.inviteUrl.replace(/\/(i|invite)\/[^/]+$/, '')}
         initialPlan={p.plan}
-        apiBlastsUsed={p.apiBlastsUsed}
         guests={p.guests}
+        initialSelfAdded={p.selfAdded}
       />
 
       <div className="panel">

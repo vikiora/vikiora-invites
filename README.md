@@ -99,3 +99,25 @@ To add a template, add a data-only file in `data/templates/<id>.ts` and add one 
 - Rate limiting is kept in memory, which suits one server. Use a shared store such as Redis if you run several.
 - Privacy and terms pages are drafts. Have a lawyer review them against India's data protection law, and add GST details, a refund policy and a support address before launch.
 - The brand name is a placeholder. Set `NEXT_PUBLIC_BRAND_NAME`.
+
+## Personal WhatsApp Invitations (`wa.me`) & `/r/:token` RSVP
+
+Invitations are always sent from the **host's own personal WhatsApp** via `https://wa.me/{phone}?text=...` links — no WhatsApp Business API, no bots, and zero automated sending.
+
+### How to test on a phone
+1. Open your invitation's management page (`/manage/<key>`) on Chrome (Android) or Safari (iOS).
+2. Go to **+ Import / Add Guests**, download the sample `.xlsx` or `.csv`, add your own test phone number, review the validation preview, and click **Save Valid Guests**.
+3. Open **Message Template** to customize the text (supports Kannada, Hindi, and emojis; `{invite_link}` is required).
+4. Switch to **Send Invitations** and tap **Send** on your test guest:
+   - The row optimistically marks as **Sent** and opens your personal WhatsApp directly to that chat with the pre-filled message and short `/r/<token>` link.
+   - Tap Send in WhatsApp, then switch back to Chrome — the screen automatically scrolls to and highlights the next unsent guest.
+5. Open the `/r/<token>` link in a browser:
+   - WhatsApp shows a 1200×630 Open Graph preview card (link-preview crawlers like `WhatsApp` and `facebookexternalhit` are ignored so open counts stay accurate).
+   - Submit an RSVP (Attending / Maybe / Not attending, headcount up to `max_headcount`, functions, and note).
+   - Tap **"Not [Name]? Tap here to RSVP separately"** to test forwarded-guest `self_added` RSVPs without overwriting the original guest.
+6. Return to `/manage/<key>` to see live counts, per-function headcounts, the **Self-Added** tab (Approve / Merge / Remove), **Mark RSVP** manually, and **Export Excel / CSV**.
+
+Run the automated unit tests anytime with:
+```bash
+npm run test:rsvp
+```
