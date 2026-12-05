@@ -267,6 +267,7 @@ export default function CreateForm({
       closingLine: cfg.closingLine,
       hashtag: cfg.hashtag,
       music: cfg.music,
+      addons: cfg.addons,
       ownerName,
       ownerPhone,
     });
@@ -284,6 +285,7 @@ export default function CreateForm({
     cfg.closingLine,
     cfg.hashtag,
     cfg.music,
+    cfg.addons,
     ownerName,
     ownerPhone,
   ]);
@@ -333,7 +335,7 @@ export default function CreateForm({
     setReplayKey(0);
     if (next.occasion === cfg.occasion) { set('template', id); return; }
     const cached = loadInviteDraft(next.occasion);
-    setCfg(mergeDraftIntoConfig({ ...blank(next), language: cfg.language }, cached));
+    setCfg(mergeDraftIntoConfig({ ...blank(next), language: cfg.language, addons: cfg.addons }, cached));
   };
 
   async function uploadSingleFile(file: File): Promise<string> {

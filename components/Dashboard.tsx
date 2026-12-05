@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -42,6 +42,7 @@ type Props = {
   slug: string;
   plan: PlanId;
   isPaid: boolean;
+  isSignedIn: boolean;
   pricingEnabled: boolean;
   templateName: string;
   templatePriceInr: number;
@@ -96,6 +97,7 @@ export default function Dashboard(p: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [rsvpFilter, setRsvpFilter] = useState<'all' | 'yes' | 'maybe' | 'no'>('all');
 
+  const addonStorageKey = `vikiora_checkout_addons:${p.manageKey}`;
   const [selectedAddons, setSelectedAddons] = useState<InviteAddons>({
     extraPhotos: Boolean(p.addons?.extraPhotos),
     guestList: Boolean(p.addons?.guestList),
@@ -103,9 +105,40 @@ export default function Dashboard(p: Props) {
     videoTemplateId: p.addons?.videoTemplateId || p.videoTemplates[0]?.id || null,
   });
 
+  // Restore any unchecked/checked checkout selections across page refreshes (never uncheck already-paid addons)
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(addonStorageKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as InviteAddons;
+      if (!saved || typeof saved !== 'object') return;
+      setSelectedAddons((prev) => ({
+        extraPhotos: Boolean((p.isPaid && p.addons?.extraPhotos) || saved.extraPhotos),
+        guestList: Boolean((p.isPaid && p.addons?.guestList) || saved.guestList),
+        videoBundle: Boolean((p.isPaid && p.addons?.videoBundle) || saved.videoBundle),
+        videoTemplateId: saved.videoTemplateId || prev.videoTemplateId || p.videoTemplates[0]?.id || null,
+      }));
+    } catch {
+      /* ignore sessionStorage errors */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addonStorageKey]);
+
+  const updateSelectedAddons = (updater: (prev: InviteAddons) => InviteAddons) => {
+    setSelectedAddons((prev) => {
+      const next = updater(prev);
+      try {
+        window.sessionStorage.setItem(addonStorageKey, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
   const toggleAddon = (k: 'extraPhotos' | 'guestList' | 'videoBundle') => {
     if (p.isPaid && p.addons?.[k]) return;
-    setSelectedAddons((prev) => {
+    updateSelectedAddons((prev) => {
       const nextVal = !prev[k];
       return {
         ...prev,
@@ -118,7 +151,7 @@ export default function Dashboard(p: Props) {
   };
 
   const selectVideo = (videoId: string) => {
-    setSelectedAddons((prev) => ({ ...prev, videoBundle: true, videoTemplateId: videoId }));
+    updateSelectedAddons((prev) => ({ ...prev, videoBundle: true, videoTemplateId: videoId }));
   };
 
   const currentTotals = calculateInvitationTotal({ templatePriceInr: p.templatePriceInr, addons: p.addons });
@@ -170,6 +203,7 @@ export default function Dashboard(p: Props) {
       const o = await post('/api/pay/order', { key: p.manageKey, addons: selectedAddons });
       if (o.mode === 'mock') {
         await post('/api/pay/mock', { paymentId: o.paymentId });
+        try { window.sessionStorage.removeItem(addonStorageKey); } catch { /* ignore */ }
         setOk(`Payment confirmed (Test Mode · ₹${o.amount}). Your live invitation link is now unlocked!`);
         refresh();
       } else {
@@ -195,6 +229,7 @@ export default function Dashboard(p: Props) {
                 paymentId: res.razorpay_payment_id,
                 signature: res.razorpay_signature,
               });
+              try { window.sessionStorage.removeItem(addonStorageKey); } catch { /* ignore */ }
               setOk('Payment received! Your live invitation link & add-ons are now unlocked.');
               refresh();
             } catch (e) {
@@ -529,12 +564,9 @@ export default function Dashboard(p: Props) {
                   <Link className="btn small" href={`/create?edit=${p.manageKey}`}>
                     Edit Details
                   </Link>
-                  <a className="btn small" href={`/api/keepsake/${p.manageKey}`}>
-                    ⬇ Download Keepsake (.html)
-                  </a>
                 </div>
                 <p className="muted small" style={{ margin: '10px 0 0' }}>
-                  Sharing this link shows a rich WhatsApp preview card with your names &amp; event details. Use <b>Download Keepsake (.html)</b> anytime to save a permanent offline copy before auto-cleanup ({p.validityLabel}).
+                  Sharing this link shows a rich WhatsApp preview card with your names &amp; event details. Active until {p.validityLabel}.
                 </p>
               </div>
             </div>
@@ -567,7 +599,8 @@ export default function Dashboard(p: Props) {
             </div>
           )}
 
-          {/* 3. Modern Unified RSVP & Attendance Dashboard */}
+          {/* 3. Modern Unified RSVP & Attendance Dashboard (visible after sign-in) */}
+          {p.isSignedIn ? (
           <div className="panel">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
               <div>
@@ -657,6 +690,24 @@ export default function Dashboard(p: Props) {
               </>
             )}
           </div>
+          ) : (
+            <div className="panel" style={{ borderColor: 'rgba(110, 24, 52, 0.25)', background: '#fffcf7' }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <div>
+                  <h3 style={{ margin: '0 0 4px' }}>RSVP &amp; Attendance Dashboard</h3>
+                  <p className="muted small" style={{ margin: 0 }}>
+                    Sign in to your host account to view guest RSVPs, headcounts, blessings, and export attendee lists.
+                  </p>
+                </div>
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/manage/${p.manageKey}`)}`}
+                  className="btn primary small"
+                >
+                  Sign In to View RSVPs →
+                </Link>
+              </div>
+            </div>
+          )}
 
           {/* 4. Optional Remaining Add-Ons (Buy Anytime After Publishing) */}
           {p.pricingEnabled && hasUnpurchasedAddons && (

@@ -27,7 +27,7 @@
     "NEXT_PUBLIC_SITE_URL": "https://invites.vikiora.com",
     "NEXT_PUBLIC_BRAND_NAME": "Vikiora Invites",
     "NEXT_PUBLIC_COMING_SOON": "false",
-    "PRICING_ENABLED": "false",
+    "PRICING_ENABLED": "true",
     "PGSSL": "require",
     "DEFAULT_FALLBACK_COUNTRY": "IN",
     "ALLOW_DEV_SIMULATE_EXPIRY": "false",

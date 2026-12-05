@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
+import { getSessionUser } from '@/lib/auth';
 import { getInvitationByKey, q } from '@/lib/db';
 import { buildEventTitle } from '@/lib/expiry';
 import { stats } from '@/lib/service';
@@ -35,6 +36,7 @@ export default async function Manage({ params, searchParams }: { params: Promise
   const { new: isNew } = await searchParams;
   const inv = await getInvitationByKey(key);
   if (!inv) notFound();
+  const sessionUser = await getSessionUser();
 
   const rows = await q<any>(
     `SELECT id, guest_name AS name, side_group AS relationship, whatsapp_number AS phone,
@@ -103,6 +105,7 @@ export default async function Manage({ params, searchParams }: { params: Promise
       slug={inv.slug}
       plan={planId}
       isPaid={isPaid}
+      isSignedIn={Boolean(sessionUser)}
       pricingEnabled={pricingEnabled}
       templateName={templateName}
       templatePriceInr={templatePriceInr}

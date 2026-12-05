@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { AUTH_CHANGED_EVENT } from './HeaderAuthMenu';
 
 type Props = {
   nextPath: string;
@@ -45,6 +46,7 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Could not sign in.');
+      window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
       router.push(nextPath);
       router.refresh();
     } catch (e) {
@@ -69,6 +71,7 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Could not create account.');
+      window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
       router.push(nextPath);
       router.refresh();
     } catch (e) {
@@ -86,6 +89,7 @@ export default function AuthForm({ nextPath, initialError, googleEnabled }: Prop
       if (!data || data.type !== 'vikiora_oauth_done') return;
       setBusy(false);
       if (data.ok) {
+        window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
         router.push(data.next || nextPath);
         router.refresh();
       } else {

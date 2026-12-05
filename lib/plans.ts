@@ -94,8 +94,11 @@ export function effectivePhotoLimit(addons?: InviteAddons | null): number {
 /** Returns whether guest-list management is unlocked for this invitation. */
 export function isGuestListUnlocked(planId: PlanId | string, addons?: InviteAddons | null): boolean {
   if (!isPricingEnabled()) return true;
-  if (addons?.guestList) return true;
   const norm = normalizePlanId(planId);
+  if (norm === 'free') return false;
+  if (addons && typeof addons === 'object' && 'guestList' in addons) {
+    return Boolean(addons.guestList);
+  }
   return norm === 'gold' || norm === 'platinum';
 }
 

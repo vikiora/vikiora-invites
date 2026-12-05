@@ -1,4 +1,4 @@
-import type { InviteConfig, Occasion } from './types';
+import type { InviteAddons, InviteConfig, Occasion } from './types';
 
 export type CachedInviteDraft = {
   names?: string[];
@@ -11,6 +11,7 @@ export type CachedInviteDraft = {
   closingLine?: string;
   hashtag?: string;
   music?: string | null;
+  addons?: InviteAddons;
   ownerName?: string;
   ownerPhone?: string;
 };
@@ -67,5 +68,6 @@ export function mergeDraftIntoConfig(base: InviteConfig, draft: CachedInviteDraf
     ...(draft.closingLine && draft.closingLine.trim() ? { closingLine: draft.closingLine } : {}),
     ...(draft.hashtag && draft.hashtag.trim() ? { hashtag: draft.hashtag } : {}),
     ...(draft.music !== undefined ? { music: draft.music } : {}),
+    ...(draft.addons && typeof draft.addons === 'object' ? { addons: { ...(base.addons ?? {}), ...draft.addons } } : {}),
   };
 }

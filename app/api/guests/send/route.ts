@@ -1,4 +1,5 @@
 import { getInvitationByKey, q } from '@/lib/db';
+import { isGuestListUnlocked, isPricingEnabled } from '@/lib/plans';
 import { err, json } from '@/lib/util';
 
 /**
@@ -10,6 +11,9 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const inv = body?.key ? await getInvitationByKey(String(body.key)) : null;
   if (!inv) return err('Not found', 404);
+  if (isPricingEnabled() && (inv.plan === 'free' || !isGuestListUnlocked(inv.plan, inv.config.addons))) {
+    return err('Complete payment with the Guest-List add-on before sending invitations.', 402);
+  }
 
   const requestedIds: string[] = Array.isArray(body?.guestIds)
     ? body.guestIds.map(String).filter((x: string) => /^\d+$/.test(x))

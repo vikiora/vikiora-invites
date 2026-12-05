@@ -1,5 +1,5 @@
 import { getInvitationByKey, one, q } from '@/lib/db';
-import { effectivePlan } from '@/lib/plans';
+import { effectivePlan, isGuestListUnlocked, isPricingEnabled } from '@/lib/plans';
 import { clampHeadcount, normalizeWhatsAppNumber } from '@/lib/guest-utils';
 import { err, guestCode, json } from '@/lib/util';
 
@@ -76,7 +76,9 @@ export async function POST(req: Request) {
   const inv = body?.key ? await getInvitationByKey(String(body.key)) : null;
   if (!inv) return err('Not found', 404);
   const plan = effectivePlan(inv.plan);
-  if (plan.maxGuests === 0) return err('Upgrade your Event Pass to add a guest list.', 402);
+  if (plan.maxGuests === 0 || (isPricingEnabled() && !isGuestListUnlocked(inv.plan, inv.config.addons))) {
+    return err('Complete payment with the Guest-List add-on to manage guests.', 402);
+  }
   if (body.consent !== true) return err("Please confirm you have the guests' permission to contact them.");
 
   const mode: 'skip' | 'update' = body.mode === 'update' ? 'update' : 'skip';

@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 type UserSummary = {
   id: string;
@@ -10,30 +10,45 @@ type UserSummary = {
   mobile: string | null;
 };
 
+export const AUTH_CHANGED_EVENT = 'vikiora:auth-changed';
+
 export default function HeaderAuthMenu() {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<UserSummary | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (active) {
-          setUser(d.user || null);
-          setLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (active) setLoaded(true);
-      });
-    return () => { active = false; };
+  const fetchMe = useCallback(async () => {
+    try {
+      const r = await fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' });
+      const d = await r.json();
+      setUser(d.user || null);
+    } catch {
+      /* ignore transient fetch error */
+    } finally {
+      setLoaded(true);
+    }
   }, []);
 
+  useEffect(() => {
+    fetchMe();
+  }, [fetchMe, pathname]);
+
+  useEffect(() => {
+    const onAuthChange = () => { fetchMe(); };
+    const onFocus = () => { fetchMe(); };
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChange);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChange);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [fetchMe]);
+
   async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     setUser(null);
+    window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
     router.push('/');
     router.refresh();
   }

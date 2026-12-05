@@ -40,6 +40,7 @@ type Props = {
     authProvider: string;
   };
   siteUrl: string;
+  pricingEnabled: boolean;
   invitations: AccountInvitationSummary[];
   receivedInvitations: ReceivedInvitationItem[];
   initialContacts: AccountContact[];
@@ -82,6 +83,7 @@ function mapsHref(query: string): string {
 export default function AccountDashboard({
   user,
   siteUrl,
+  pricingEnabled,
   invitations,
   receivedInvitations,
   initialContacts,
@@ -465,7 +467,9 @@ export default function AccountDashboard({
           </div>
         ) : (
           <div style={{ display: 'grid', gap: 14 }}>
-            {invitations.map((inv) => (
+            {invitations.map((inv) => {
+              const isUnpaidDraft = pricingEnabled && inv.plan === 'free';
+              return (
               <div
                 key={inv.id}
                 className="panel"
@@ -479,42 +483,58 @@ export default function AccountDashboard({
               >
                 <div style={{ minWidth: 240, flex: '1 1 320px' }}>
                   <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-                    <span className="ep-active-pill" style={inv.isExpired ? { background: '#f5e4e6', color: '#7d1f3d' } : undefined}>
-                      {inv.isExpired ? 'Expired' : 'Active'}
+                    <span
+                      className="ep-active-pill"
+                      style={
+                        inv.isExpired
+                          ? { background: '#f5e4e6', color: '#7d1f3d' }
+                          : isUnpaidDraft
+                            ? { background: '#fef3d9', color: '#8a5a00' }
+                            : undefined
+                      }
+                    >
+                      {inv.isExpired ? 'Expired' : isUnpaidDraft ? 'Unpaid Draft' : 'Active'}
                     </span>
                     <span className="muted small" style={{ textTransform: 'capitalize' }}>
-                      {inv.occasion} · {inv.plan} plan
+                      {inv.occasion} · {isUnpaidDraft ? 'Payment pending' : `${inv.plan} plan`}
                     </span>
                     <span className="muted small">· Event: {fmtDate(inv.eventAt)}</span>
                   </div>
                   <h2 style={{ margin: '0 0 6px', fontSize: 22 }}>{inv.title}</h2>
                   <div className="muted small">
-                    {inv.viewCount} views · {inv.guestCount} guests · {inv.openedCount} opened · {inv.rsvpCount} RSVPs
+                    {isUnpaidDraft
+                      ? 'Complete payment to unlock your live WhatsApp link & RSVP tracking.'
+                      : `${inv.viewCount} views · ${inv.guestCount} guests · ${inv.openedCount} opened · ${inv.rsvpCount} RSVPs`}
                   </div>
                 </div>
 
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <Link href={`/manage/${inv.manageKey}`} className="btn primary small">
-                    Manage
+                    {isUnpaidDraft ? 'Pay & Publish →' : 'Manage'}
                   </Link>
                   {!inv.isExpired && (
                     <Link href={`/manage/${inv.manageKey}/photos`} className="btn small">
                       Photos
                     </Link>
                   )}
-                  <Link href={`/i/${inv.slug}`} className="btn small" target="_blank">
-                    View Live
-                  </Link>
-                  <button
-                    type="button"
-                    className="btn small"
-                    onClick={() => copyInviteLink(inv)}
-                  >
-                    {copiedId === inv.id ? 'Copied!' : 'Copy Link'}
-                  </button>
+                  {!isUnpaidDraft && (
+                    <>
+                      <Link href={`/i/${inv.slug}`} className="btn small" target="_blank">
+                        View Live
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn small"
+                        onClick={() => copyInviteLink(inv)}
+                      >
+                        {copiedId === inv.id ? 'Copied!' : 'Copy Link'}
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : (

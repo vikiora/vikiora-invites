@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { buildEventTitle } from '@/lib/expiry';
 import { getReceivedInvitationsForMobile } from '@/lib/received-invites';
+import { isPricingEnabled } from '@/lib/plans';
 import { siteUrl } from '@/lib/util';
 import type { InviteConfig } from '@/lib/types';
 import AccountDashboard, {
@@ -124,6 +125,7 @@ export default async function AccountPage() {
         authProvider: user.authProvider,
       }}
       siteUrl={siteUrl()}
+      pricingEnabled={isPricingEnabled()}
       invitations={invitations}
       receivedInvitations={receivedInvitations}
       initialContacts={contacts}
