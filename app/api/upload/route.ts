@@ -1,3 +1,4 @@
+import { getSessionUser } from '@/lib/auth';
 import { getInvitationByKey } from '@/lib/db';
 import { invitePrefix, putObject } from '@/lib/storage';
 import { clientIp, err, id, json, rateLimit } from '@/lib/util';
@@ -54,6 +55,10 @@ export async function POST(req: Request) {
 
   const rawKey = typeof form?.get('key') === 'string' ? String(form.get('key')).trim() : '';
   const inv = rawKey ? await getInvitationByKey(rawKey) : null;
+  if (!inv) {
+    const user = await getSessionUser();
+    if (!user) return err('Please sign in to upload photos.', 401);
+  }
   const prefix = inv ? `${invitePrefix(inv.public_uid || String(inv.id))}photos` : `invites/draft-${new Date().toISOString().slice(0, 7).replace('-', '')}/photos`;
   const name = id(10).replace(/[^A-Za-z0-9]/g, 'x');
   const url = await putObject(`${prefix}/${name}-1600.webp`, large, contentType);

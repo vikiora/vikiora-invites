@@ -7,12 +7,8 @@ import { err, json } from '@/lib/util';
  * and runs `runInvitationExpiryCleanup()` so you can test Active -> Expired without waiting 15-45 days.
  */
 export async function POST(req: Request) {
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEV_SIMULATE_EXPIRY !== 'true') {
-    // Allow when running locally on localhost even under `next start`
-    const host = req.headers.get('host') || '';
-    if (!/^localhost(:\d+)?$|^127\.0\.0\.1(:\d+)?$/i.test(host)) {
-      return err('Developer expiry simulation is disabled in production.', 403);
-    }
+  if (process.env.ALLOW_DEV_SIMULATE_EXPIRY !== 'true') {
+    return err('Developer expiry simulation is disabled.', 403);
   }
   const body = await req.json().catch(() => ({}));
   const inv = body?.key

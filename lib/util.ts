@@ -47,7 +47,7 @@ export function rateLimit(key: string, max: number, windowMs: number): boolean {
 
 export function clientIp(req: Request): string {
   const h = req.headers;
-  return (h.get('x-forwarded-for') || h.get('x-real-ip') || 'local').split(',')[0].trim();
+  return (h.get('cf-connecting-ip') || h.get('x-forwarded-for') || h.get('x-real-ip') || 'local').split(',')[0].trim();
 }
 
 export function json(data: unknown, status = 200) {

@@ -342,9 +342,32 @@ th{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute
 .pill.no{background:#fdecea;color:var(--bad)}
 .linkbox{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-radius:12px;background:var(--bg2);font-size:14px;word-break:break-all}
 .qr{width:160px;height:160px;border-radius:12px;border:1px solid var(--line)}
-.demo-bar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:rgba(42,21,32,.94);color:#fff;font-size:14px}
-.demo-bar a{color:#fff}
-.demo-bar .btn{background:#fff;color:var(--maroon);border-color:#fff}
+.demo-shell{display:flex;flex-direction:column;height:100dvh;min-height:100vh;width:100%;max-width:100vw;overflow:hidden;background:var(--bg);box-sizing:border-box}
+.demo-topbar{
+  box-sizing:border-box;width:100%;flex:none;min-height:58px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 20px;
+  background:rgba(255,253,249,.96);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);z-index:70;
+}
+.demo-topbar > *{flex-shrink:0}
+.demo-back-btn{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;
+  border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13.5px;font-weight:600;
+  text-decoration:none;white-space:nowrap;
+}
+.demo-back-btn:hover{border-color:var(--maroon);color:var(--maroon)}
+.demo-meta{display:flex;align-items:center;gap:8px;min-width:0;flex-shrink:1;overflow:hidden}
+.demo-title{font-weight:700;font-size:14.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.demo-price{
+  flex:none;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;
+  background:#fdf2f5;color:var(--maroon);border:1px solid rgba(125,31,61,.18);
+}
+.demo-stage{flex:1;min-height:0;width:100%;position:relative}
+@media (max-width:640px){
+  .demo-meta{display:none}
+  .demo-topbar{padding:8px 12px}
+}
 
 /* One-Time Event Pass Pricing */
 .ep-wrap{display:flex;flex-direction:column;gap:22px}

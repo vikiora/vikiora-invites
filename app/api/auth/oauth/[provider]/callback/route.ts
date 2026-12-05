@@ -25,7 +25,10 @@ function resolveOrigin(req: Request): string {
 
 function popupHtml(payload: { ok: boolean; next?: string; error?: string }, headers?: Headers): Response {
   const safeJson = JSON.stringify({ type: 'vikiora_oauth_done', ...payload }).replace(/</g, '\\u003c');
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Signing in…</title></head><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#fcf8f3;color:#23131b"><p>${payload.ok ? 'Signed in! Returning to Vikiora…' : 'Sign-in could not be completed. Closing…'}</p><script>try{if(window.opener){window.opener.postMessage(${safeJson},window.location.origin);window.close();}else{window.location.replace(${JSON.stringify(payload.ok ? (payload.next || '/account') : `/login?error=${payload.error || 'oauth_failed'}`)});}}catch(e){window.close();}</script></body></html>`;
+  const safeRedirect = JSON.stringify(
+    payload.ok ? safeNextPath(payload.next, '/account') : `/login?error=${encodeURIComponent(payload.error || 'oauth_failed')}`,
+  ).replace(/</g, '\\u003c');
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Signing in…</title></head><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#fcf8f3;color:#23131b"><p>${payload.ok ? 'Signed in! Returning to Vikiora…' : 'Sign-in could not be completed. Closing…'}</p><script>try{if(window.opener){window.opener.postMessage(${safeJson},window.location.origin);window.close();}else{window.location.replace(${safeRedirect});}}catch(e){window.close();}</script></body></html>`;
   const h = headers || new Headers();
   h.set('content-type', 'text/html; charset=utf-8');
   return new Response(html, { status: 200, headers: h });

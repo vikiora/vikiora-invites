@@ -183,6 +183,7 @@ export default async function TokenInvitePage({ params }: Props) {
       slug={inv.slug}
       guest={{ name: guest.guest_name, relationship: guest.side_group, code: guest.invite_code }}
       mode="live"
+      skipOpenTrack
       tracks={TRACKS}
       expiresAt={expiresAtIso}
       footer={

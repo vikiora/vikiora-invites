@@ -32,8 +32,12 @@ export async function PUT(req: Request, { params }: Ctx) {
   const body = await req.json().catch(() => null);
   const { config, error } = sanitizeConfig(body?.config);
   if (!config) return err(error || 'Invalid details.');
+  // Never allow client PUT to self-grant paid add-ons on a paid invitation; preserve server-granted add-ons
+  const safeConfig = row.plan !== 'free'
+    ? { ...config, addons: row.config.addons }
+    : config;
   const ownerName = typeof body?.ownerName === 'string' ? body.ownerName.trim().slice(0, 80) || null : null;
-  const result = await updateInvitation(row, config, ownerName, normalizePhone(body?.ownerPhone));
+  const result = await updateInvitation(row, safeConfig, ownerName, normalizePhone(body?.ownerPhone));
   if (!result.ok) return err(result.error, 400);
   return json({ ok: true, expiresAt: result.expiresAt });
 }

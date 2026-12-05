@@ -6,10 +6,10 @@ import {
   one,
   q,
 } from './db';
-import type { InvitationRow, InviteConfig, PlanId } from './types';
+import type { InvitationRow, InviteAddons, InviteConfig, PlanId } from './types';
 import { PLANS, normalizePlanId } from './plans';
 import { id, secretKey, slugify } from './util';
-import { customerInvitePrefix, deleteImageByUrl, deleteObject, deletePrefix, invitePrefix } from './storage';
+import { customerInvitePrefix, deleteImageByUrl, deleteObject, deletePrefix, invitePrefix, keyFromUrl } from './storage';
 import {
   buildEventTitle,
   computeExpiresAt,
@@ -105,21 +105,34 @@ export async function updateInvitation(
     ],
   );
 
+  const ownPrefixes = [
+    invitePrefix(row.public_uid || String(row.id)),
+    customerInvitePrefix(row.user_id, row.public_uid || String(row.id)),
+  ];
+  const isOwnedUrl = (u: string) => {
+    const k = keyFromUrl(u);
+    return Boolean(k && ownPrefixes.some((p) => k.startsWith(p)));
+  };
   const kept = new Set([...config.photos, config.video ?? '']);
   for (const u of [...row.config.photos, row.config.video ?? '']) {
-    if (u && !kept.has(u)) await deleteImageByUrl(u).catch(() => {});
+    if (u && !kept.has(u) && isOwnedUrl(u)) await deleteImageByUrl(u).catch(() => {});
   }
   return { ok: true, expiresAt: expiresAt.toISOString() };
 }
 
 export async function deleteInvitation(row: InvitationRow) {
-  await deletePrefix(invitePrefix(row.public_uid || String(row.id))).catch(() => {});
-  await deletePrefix(customerInvitePrefix(row.user_id, row.public_uid || String(row.id))).catch(() => {});
-  for (const u of [...row.config.photos, row.config.video ?? '']) if (u) await deleteImageByUrl(u).catch(() => {});
+  const p1 = invitePrefix(row.public_uid || String(row.id));
+  const p2 = customerInvitePrefix(row.user_id, row.public_uid || String(row.id));
+  await deletePrefix(p1).catch(() => {});
+  await deletePrefix(p2).catch(() => {});
+  for (const u of [...row.config.photos, row.config.video ?? '']) {
+    const k = u ? keyFromUrl(u) : null;
+    if (u && k && (k.startsWith(p1) || k.startsWith(p2))) await deleteImageByUrl(u).catch(() => {});
+  }
   await q('DELETE FROM m_invitation WHERE id=$1', [row.id]);
 }
 
-export async function applyPlan(invitationId: string | number, plan: PlanId) {
+export async function applyPlan(invitationId: string | number, plan: PlanId, purchasedAddons?: InviteAddons | null) {
   const norm = normalizePlanId(plan);
   if (!(norm in PLANS)) return;
   const row = await getInvitationById(invitationId);
@@ -127,13 +140,25 @@ export async function applyPlan(invitationId: string | number, plan: PlanId) {
   const lastEventDate = row.last_event_at ? new Date(row.last_event_at) : resolveLastEventDate(row.config);
   const originalPublished = row.original_published_event_at ? new Date(row.original_published_event_at) : lastEventDate;
   const expiresAt = computeExpiresAt({ planId: norm, createdAt: row.created_at, lastEventDate });
+  const mergedAddons: InviteAddons | undefined = purchasedAddons
+    ? {
+        extraPhotos: Boolean(row.config.addons?.extraPhotos || purchasedAddons.extraPhotos),
+        guestList: Boolean(row.config.addons?.guestList || purchasedAddons.guestList),
+        videoBundle: Boolean(row.config.addons?.videoBundle || purchasedAddons.videoBundle),
+        ...(purchasedAddons.videoTemplateId || row.config.addons?.videoTemplateId
+          ? { videoTemplateId: purchasedAddons.videoTemplateId || row.config.addons?.videoTemplateId }
+          : {}),
+      }
+    : row.config.addons;
+  const updatedConfig = mergedAddons ? { ...row.config, addons: mergedAddons } : row.config;
   await q(
     `UPDATE m_invitation
         SET plan=$2, paid_on=COALESCE(paid_on, CURRENT_TIMESTAMP),
+            config_json=$6::jsonb,
             original_published_event_on=$3, last_event_on=$4, expires_on=$5,
             updated_on=CURRENT_TIMESTAMP
       WHERE id=$1`,
-    [row.id, norm, originalPublished, lastEventDate, expiresAt],
+    [row.id, norm, originalPublished, lastEventDate, expiresAt, JSON.stringify(updatedConfig)],
   );
 }
 

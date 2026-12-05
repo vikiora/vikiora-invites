@@ -90,7 +90,7 @@ export async function POST(req: Request) {
           realMediaId,
           Math.max(0, Math.min(100, Math.round(Number(a.focalX ?? 50)))),
           Math.max(0, Math.min(100, Math.round(Number(a.focalY ?? 50)))),
-          Math.max(80, Math.min(200, Math.round(Number(a.zoomPct ?? 100)))),
+          Math.max(100, Math.min(200, Math.round(Number(a.zoomPct ?? 100)))),
           Math.max(0, Number(a.sortOrder ?? 0)),
         ],
       ).catch(() => {});

@@ -236,11 +236,21 @@ export default function Dashboard(p: Props) {
               refresh();
             } catch (e) {
               setErr(e instanceof Error ? e.message : 'Payment could not be verified. If money was deducted, it will unlock shortly.');
+            } finally {
+              setBusy(false);
             }
+          },
+          modal: {
+            ondismiss: () => setBusy(false),
           },
           theme: { color: '#6e1834' },
         });
+        rz.on('payment.failed', (resp: any) => {
+          setErr(resp?.error?.description || 'Payment failed or was cancelled. Please try again.');
+          setBusy(false);
+        });
         rz.open();
+        return;
       }
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Payment failed.');

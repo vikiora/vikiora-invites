@@ -11,8 +11,8 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => null);
   if (!b?.orderId || !b?.paymentId || !b?.signature) return err('Missing payment details.');
   if (!verifyCheckoutSignature(String(b.orderId), String(b.paymentId), String(b.signature))) return err('Payment could not be verified.', 400);
-  const pay = await one<{ id: string; invitation_id: string; plan: PlanId; payment_status: string }>(
-    'SELECT id, invitation_id, plan, payment_status FROM t_payment WHERE payment_provider_ref = $1',
+  const pay = await one<{ id: string; invitation_id: string; plan: PlanId; payment_status: string; metadata_json: any }>(
+    'SELECT id, invitation_id, plan, payment_status, metadata_json FROM t_payment WHERE payment_provider_ref = $1',
     [String(b.orderId)],
   );
   if (!pay) return err('Unknown order.', 404);
@@ -23,7 +23,8 @@ export async function POST(req: Request) {
         WHERE id = $1`,
       [pay.id],
     );
-    await applyPlan(pay.invitation_id, pay.plan);
+    const meta = typeof pay.metadata_json === 'string' ? JSON.parse(pay.metadata_json) : pay.metadata_json;
+    await applyPlan(pay.invitation_id, pay.plan, meta?.addons ?? null);
   }
   return json({ ok: true });
 }

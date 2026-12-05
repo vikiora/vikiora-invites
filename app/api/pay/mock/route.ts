@@ -11,8 +11,8 @@ export async function POST(req: Request) {
   if (paymentMode() !== 'mock') return err('Not found', 404);
   const b = await req.json().catch(() => null);
   const pay = b?.paymentId
-    ? await one<{ id: string; invitation_id: string; plan: PlanId; amount: string }>(
-        `SELECT id, invitation_id, plan, amount
+    ? await one<{ id: string; invitation_id: string; plan: PlanId; amount: string; metadata_json: any }>(
+        `SELECT id, invitation_id, plan, amount, metadata_json
            FROM t_payment
           WHERE guid = $1 AND payment_provider = 'mock' AND payment_provider_ref IS NULL`,
         [String(b.paymentId)],
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
       WHERE id = $1`,
     [pay.id],
   );
-  await applyPlan(pay.invitation_id, pay.plan);
+  const meta = typeof pay.metadata_json === 'string' ? JSON.parse(pay.metadata_json) : pay.metadata_json;
+  await applyPlan(pay.invitation_id, pay.plan, meta?.addons ?? null);
   return json({ ok: true });
 }

@@ -123,7 +123,7 @@ async function syncPhotosToConfig(inv: InvitationRow): Promise<void> {
       uniqueUrls.push(u);
     }
   }
-  const nextConfig = { ...inv.config, photos: uniqueUrls.slice(0, 12) };
+  const nextConfig = { ...inv.config, photos: uniqueUrls.slice(0, 25) };
   await q(
     `UPDATE m_invitation SET config_json = $2, updated_on = CURRENT_TIMESTAMP WHERE id = $1`,
     [inv.id, JSON.stringify(nextConfig)],
@@ -209,6 +209,7 @@ export async function POST(req: Request) {
   // Stores directly to R2 / local storage with standardized category serial filename under the signed-in user.
   if (!key && draftUid) {
     const user = await getSessionUser();
+    if (!user) return err('Please sign in to upload photos.', 401);
     const origFilename = (file.name || `photo.${magic.mime.split('/')[1] || 'jpg'}`).slice(0, 250);
     const stdFilename = formatSerialFilename(category, serialHint, origFilename);
     const r2Key = buildR2MediaKey(user?.id || 'draft', draftUid, category, stdFilename);
@@ -363,7 +364,7 @@ export async function PATCH(req: Request) {
     const mediaId = String(body.mediaId || '').trim();
     const focalX = Math.max(0, Math.min(100, Math.round(Number(body.focalX ?? 50))));
     const focalY = Math.max(0, Math.min(100, Math.round(Number(body.focalY ?? 50))));
-    const zoomPct = Math.max(80, Math.min(200, Math.round(Number(body.zoomPct ?? 100))));
+    const zoomPct = Math.max(100, Math.min(200, Math.round(Number(body.zoomPct ?? 100))));
 
     const scene = profile.scenes.find((s) => s.sceneId === sceneId);
     if (!scene) return err('Scene not found for this template.', 400);

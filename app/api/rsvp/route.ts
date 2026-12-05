@@ -1,4 +1,5 @@
 import { getGuestByCode, getInvitationBySlug, q } from '@/lib/db';
+import { isInvitationExpired } from '@/lib/expiry';
 import { effectivePlan } from '@/lib/plans';
 import { clientIp, err, json, rateLimit } from '@/lib/util';
 
@@ -8,6 +9,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const inv = body?.slug ? await getInvitationBySlug(String(body.slug)) : null;
   if (!inv) return err('Not found', 404);
+  if (isInvitationExpired(inv)) return err('This celebration has concluded. RSVPs are closed.', 410);
   const plan = effectivePlan(inv.plan);
   if (!plan.rsvp) return err('RSVP is not enabled for this invitation.', 403);
   const reply = ['yes', 'no', 'maybe'].includes(body.reply) ? (body.reply as string) : null;

@@ -194,6 +194,7 @@ CREATE TABLE IF NOT EXISTS t_payment (
   payment_provider_ref  VARCHAR(256)    DEFAULT NULL,
   refund_ref            VARCHAR(64)     DEFAULT NULL,
   error_code            VARCHAR(32)     DEFAULT NULL,
+  metadata_json         JSONB           DEFAULT NULL,
   attempts              SMALLINT        NOT NULL DEFAULT 1,
   created_by            BIGINT          DEFAULT NULL,
   created_on            TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,

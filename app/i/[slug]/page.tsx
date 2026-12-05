@@ -13,7 +13,7 @@ import AdSlot from '@/components/AdSlot';
 import type { GuestRow } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ g?: string; guest?: string; gid?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ g?: string; guest?: string }> };
 
 function nice(iso: string) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function InvitationPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { g, guest: guestParam, gid } = await searchParams;
+  const { g, guest: guestParam } = await searchParams;
   const inv = await getInvitationBySlug(slug);
   if (!inv) notFound();
 
@@ -117,8 +117,6 @@ export default async function InvitationPage({ params, searchParams }: Props) {
   let guestRow: GuestRow | null = null;
   if (g && plan.personalLinks) {
     guestRow = await getGuestByCode(inv.id, g);
-  } else if (gid && plan.personalLinks) {
-    guestRow = await getGuestById(inv.id, gid);
   }
 
   const cleanGuestParam = typeof guestParam === 'string'

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { getInvitationByKey } from '@/lib/db';
-import { effectivePlan } from '@/lib/plans';
+import { effectivePlan, isPricingEnabled } from '@/lib/plans';
 import { invitePrefix, presignPut, publicUrl, putObject, usingS3 } from '@/lib/storage';
 import { clientIp, err, id, json, rateLimit } from '@/lib/util';
 
@@ -19,7 +19,9 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const inv = body?.key ? await getInvitationByKey(String(body.key)) : null;
   if (!inv) return err('Not found', 404);
-  if (!effectivePlan(inv.plan).video) return err('Video upload is part of the Family plan.', 402);
+  if ((isPricingEnabled() && inv.plan === 'free') || !effectivePlan(inv.plan).video) {
+    return err('Complete payment to unlock custom video uploads.', 402);
+  }
   const ext = TYPES[String(body.contentType)];
   if (!ext) return err('Use an MP4 or WebM video.');
   if (!(Number(body.size) > 0) || Number(body.size) > MAX_VIDEO) return err('Video is too large. Maximum 50 MB.');

@@ -106,7 +106,13 @@ export function normalizeMobile(raw: unknown): string | null {
 export function safeNextPath(raw: unknown, fallback = '/create'): string {
   if (typeof raw !== 'string') return fallback;
   const trimmed = raw.trim();
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/login')) {
+  if (
+    trimmed.startsWith('/') &&
+    !trimmed.startsWith('//') &&
+    !trimmed.startsWith('/\\') &&
+    !trimmed.startsWith('/login') &&
+    !/[<>\\]/.test(trimmed)
+  ) {
     return trimmed;
   }
   return fallback;
@@ -196,7 +202,7 @@ export async function upsertOAuthUser(input: {
       `SELECT id, auth_user_id, auth_provider, email_address, mobile_no, display_name,
               password_hash, avatar_url, country_code, preferred_language, is_active
          FROM m_user
-        WHERE LOWER(email_address) = $1`,
+        WHERE LOWER(email_address) = $1 AND is_active = 1`,
       [cleanEmail],
     );
   }

@@ -225,6 +225,20 @@ export function compileTemplate(rawHtml: string, opts: CompileOptions): string {
     timeZone: tz,
   }).replace(/</g, '\\u003c');
   headInjections.push(`<script type="application/json" id="vikiora-locale-contract">${safeContractJson}</script>`);
+  headInjections.push(
+    `<style id="vk-responsive">` +
+      `@media (min-width:640px){` +
+        `.wrap{max-width:620px!important;padding-left:24px!important;padding-right:24px!important}` +
+        `.cd{max-width:440px!important;gap:12px!important}` +
+        `.photos img{height:320px!important}` +
+      `}` +
+      `@media (min-width:1024px){` +
+        `.wrap{max-width:780px!important;padding-left:32px!important;padding-right:32px!important}` +
+        `.cd{max-width:520px!important;gap:14px!important}` +
+        `.photos img{height:360px!important}` +
+      `}` +
+    `</style>`,
+  );
   if (contract.dir === 'rtl' || contract.googleFontsUrl) {
     headInjections.push(
       `<style>:root{--vk-locale-font:${contract.fontFamily}}body[data-dir="rtl"]{direction:rtl}body[data-script-font="true"]{font-family:var(--vk-locale-font),inherit}</style>`,

@@ -5,6 +5,11 @@ import { err } from '@/lib/util';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function safeCsvCell(v: unknown): string {
+  const s = String(v ?? '');
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
 function mapReplyLabel(r: string | null): string {
   if (r === 'yes') return 'Attending';
   if (r === 'no') return 'Not Attending';
@@ -35,19 +40,19 @@ export async function GET(req: Request) {
   );
 
   const data = rows.map((r: any) => ({
-    Name: r.guest_name,
-    Phone: r.whatsapp_number || '',
-    'Group / Side': r.side_group || '',
+    Name: safeCsvCell(r.guest_name),
+    Phone: safeCsvCell(r.whatsapp_number || ''),
+    'Group / Side': safeCsvCell(r.side_group || ''),
     'Max Headcount': Number(r.max_headcount ?? 1),
-    Source: r.source || 'imported',
+    Source: safeCsvCell(r.source || 'imported'),
     'Sent At': r.sent_on ? new Date(r.sent_on).toISOString() : '',
     'Opened At': r.opened_at ? new Date(r.opened_at).toISOString() : '',
     'Open Count': Number(r.open_count ?? 0),
     'RSVP Status': mapReplyLabel(r.reply_status),
     'RSVP Headcount': r.headcount ?? '',
-    'RSVP Functions': Array.isArray(r.rsvp_events) ? r.rsvp_events.join('; ') : '',
-    'RSVP Note': r.rsvp_note || '',
-    'RSVP Source': r.rsvp_source || '',
+    'RSVP Functions': safeCsvCell(Array.isArray(r.rsvp_events) ? r.rsvp_events.join('; ') : ''),
+    'RSVP Note': safeCsvCell(r.rsvp_note || ''),
+    'RSVP Source': safeCsvCell(r.rsvp_source || ''),
     'Responded At': r.rsvp_on ? new Date(r.rsvp_on).toISOString() : '',
   }));
 

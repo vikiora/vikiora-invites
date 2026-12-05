@@ -194,7 +194,7 @@ export const planConfig: Record<PlanId, Plan> = {
     blurb: 'One-time purchase for your selected invitation template with 5 photos included.',
     highlights: [
       'Ad-free live invite with unlimited general link views',
-      '5 photo uploads included',
+      '2 photo uploads included',
       'Google Maps, countdown, music & open RSVP',
       'Active until Event Date + 30 days',
     ],
@@ -223,7 +223,7 @@ export const planConfig: Record<PlanId, Plan> = {
     ads: false,
     blurb: 'Selected template enhanced with Extra Photos and/or Guest-List Manager.',
     highlights: [
-      'Up to 25 photos with Extra Photo Pack (+₹49)',
+      'Up to 22 photos with Extra Photo Pack (+₹49)',
       'Personalized guest links & open tracking (+₹99)',
       'Active until Event Date + 60 days',
     ],

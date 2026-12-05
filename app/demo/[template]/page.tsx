@@ -33,10 +33,11 @@ export default async function Demo({
   return (
     <DemoViewer
       templateId={t.id}
+      templateName={t.name}
+      templatePriceInr={t.priceInr}
       rawHtml={t.html}
       initialConfig={cfg}
       initialGuest={guest}
-      isHi={isHi}
     />
   );
 }

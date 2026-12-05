@@ -125,7 +125,7 @@ export default async function Manage({ params, searchParams }: { params: Promise
       others={rest}
       stats={st}
       payMode={paymentMode()}
-      adNode={planId === 'free' ? <AdSlot placement="postsave" /> : null}
+      adNode={planId === 'free' ? <AdSlot key="postsave-ad" placement="postsave" /> : null}
     />
   );
 }

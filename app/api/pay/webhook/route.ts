@@ -18,8 +18,8 @@ export async function POST(req: Request) {
   const orderId = payment?.order_id || event.payload?.order?.entity?.id;
 
   if ((event.event === 'payment.captured' || event.event === 'order.paid') && orderId) {
-    const pay = await one<{ id: string; invitation_id: string; plan: PlanId; payment_status: string }>(
-      'SELECT id, invitation_id, plan, payment_status FROM t_payment WHERE payment_provider_ref = $1',
+    const pay = await one<{ id: string; invitation_id: string; plan: PlanId; payment_status: string; metadata_json: any }>(
+      'SELECT id, invitation_id, plan, payment_status, metadata_json FROM t_payment WHERE payment_provider_ref = $1',
       [orderId],
     );
     if (pay && pay.payment_status !== 'approved') {
@@ -32,7 +32,8 @@ export async function POST(req: Request) {
           WHERE id = $1`,
         [pay.id, received],
       );
-      await applyPlan(pay.invitation_id, pay.plan);
+      const meta = typeof pay.metadata_json === 'string' ? JSON.parse(pay.metadata_json) : pay.metadata_json;
+      await applyPlan(pay.invitation_id, pay.plan, meta?.addons ?? null);
     }
   } else if (event.event === 'payment.failed' && orderId) {
     const code = String(payment?.error_code || 'PAYMENT_FAILED').slice(0, 32);

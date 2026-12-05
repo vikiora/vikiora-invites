@@ -55,30 +55,24 @@ export async function POST(req: Request) {
 
   const storagePlan = resolveStoragePlanId(requestedAddons);
   const guid = randomUUID();
-  const txType = inv.plan === 'free' ? 'pass_purchase' : 'addon_purchase';
+  const txType = inv.plan === 'free' ? 'pass_purchase' : 'addon_pack';
   const amountPaise = rupees * 100;
-
-  // Persist requested add-ons in config_json so they take effect immediately upon payment verification
-  const updatedConfig = { ...inv.config, addons: requestedAddons };
-  await q(
-    `UPDATE m_invitation SET config_json = $1::jsonb, updated_on = CURRENT_TIMESTAMP WHERE id = $2`,
-    [JSON.stringify(updatedConfig), inv.id],
-  );
+  const metadataJson = JSON.stringify({ addons: requestedAddons });
 
   if (mode === 'mock') {
     await q(
-      `INSERT INTO t_payment (user_id, invitation_id, guid, plan, payment_provider, transaction_type, payment_status, amount, received_amount, currency_code, attempts)
-       VALUES ($1,$2,$3,$4,'mock',$5,'pending',$6,0.00,'INR',1)`,
-      [inv.user_id ?? null, inv.id, guid, storagePlan, txType, rupees.toFixed(2)],
+      `INSERT INTO t_payment (user_id, invitation_id, guid, plan, payment_provider, transaction_type, payment_status, amount, received_amount, currency_code, metadata_json, attempts)
+       VALUES ($1,$2,$3,$4,'mock',$5,'pending',$6,0.00,'INR',$7::jsonb,1)`,
+      [inv.user_id ?? null, inv.id, guid, storagePlan, txType, rupees.toFixed(2), metadataJson],
     );
     return json({ mode, paymentId: guid, guid, amount: rupees, breakdown: nextTotals });
   }
 
   const order = await createRazorpayOrder(amountPaise, guid);
   await q(
-    `INSERT INTO t_payment (user_id, invitation_id, guid, plan, payment_provider, transaction_type, payment_status, amount, received_amount, currency_code, payment_provider_ref, attempts)
-     VALUES ($1,$2,$3,$4,'razorpay',$5,'pending',$6,0.00,'INR',$7,1)`,
-    [inv.user_id ?? null, inv.id, guid, storagePlan, txType, rupees.toFixed(2), order.id],
+    `INSERT INTO t_payment (user_id, invitation_id, guid, plan, payment_provider, transaction_type, payment_status, amount, received_amount, currency_code, payment_provider_ref, metadata_json, attempts)
+     VALUES ($1,$2,$3,$4,'razorpay',$5,'pending',$6,0.00,'INR',$7,$8::jsonb,1)`,
+    [inv.user_id ?? null, inv.id, guid, storagePlan, txType, rupees.toFixed(2), order.id, metadataJson],
   );
   return json({
     mode,

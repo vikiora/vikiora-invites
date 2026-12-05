@@ -159,6 +159,7 @@ const SCHEMA = [
     payment_provider_ref  VARCHAR(256)    DEFAULT NULL,
     refund_ref            VARCHAR(64)     DEFAULT NULL,
     error_code            VARCHAR(32)     DEFAULT NULL,
+    metadata_json         JSONB           DEFAULT NULL,
     attempts              SMALLINT        NOT NULL DEFAULT 1,
     created_by            BIGINT          DEFAULT NULL,
     created_on            TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -178,6 +179,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ix_tpay_invitation_id ON t_payment (invitation_id)`,
   `CREATE INDEX IF NOT EXISTS ix_tpay_status        ON t_payment (payment_status)`,
   `CREATE INDEX IF NOT EXISTS ix_tpay_created_on    ON t_payment (created_on)`,
+  `ALTER TABLE t_payment ADD COLUMN IF NOT EXISTS metadata_json JSONB DEFAULT NULL`,
 
   `CREATE TABLE IF NOT EXISTS m_invitation_media (
     id                BIGINT        GENERATED ALWAYS AS IDENTITY,
