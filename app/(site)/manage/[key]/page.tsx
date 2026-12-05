@@ -52,6 +52,10 @@ export default async function Manage({ params, searchParams }: { params: Promise
     [inv.id],
   );
 
+  const pricingEnabled = isPricingEnabled();
+  const planId = effectivePlanId(inv.plan);
+  const isPaid = !pricingEnabled || inv.plan !== 'free';
+
   const mapLine = (g: any): GuestLine => ({
     id: String(g.id),
     name: g.name,
@@ -60,7 +64,7 @@ export default async function Manage({ params, searchParams }: { params: Promise
     customNote: g.custom_note ?? null,
     maxHeadcount: Number(g.max_headcount ?? 1),
     source: g.source || (Number(g.is_unlisted) === 1 ? 'self_added' : 'imported'),
-    code: g.code || '',
+    code: isPaid ? (g.code || '') : '',
     sentAt: g.sent_at ? new Date(g.sent_at).toISOString() : null,
     sentVia: g.sent_via ?? null,
     opens: Number(g.opens ?? 0),
@@ -83,10 +87,6 @@ export default async function Manage({ params, searchParams }: { params: Promise
   const st = await stats(inv.id);
   const inviteUrl = `${siteUrl()}/invite/${inv.slug}`;
   const qr = await QRCode.toDataURL(inviteUrl, { margin: 1, width: 320 });
-
-  const pricingEnabled = isPricingEnabled();
-  const planId = effectivePlanId(inv.plan);
-  const isPaid = !pricingEnabled || inv.plan !== 'free';
   const tpl = getTemplate(inv.config.template);
   const templateName = tpl?.name || inv.config.template;
   const templatePriceInr = tpl?.priceInr ?? 149;

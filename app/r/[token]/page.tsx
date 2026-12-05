@@ -5,7 +5,7 @@ import { getGuestByToken, getInvitationById, q } from '@/lib/db';
 import { buildEventTitle, computeExpiresAt, isInvitationExpired, resolveLastEventDate } from '@/lib/expiry';
 import { isLinkPreviewCrawler } from '@/lib/guest-utils';
 import { TRACKS } from '@/lib/music';
-import { PLANS, effectivePlanId } from '@/lib/plans';
+import { PLANS, effectivePlanId, isPricingEnabled } from '@/lib/plans';
 import { getAllTemplateRecords, getTemplate } from '@/lib/templates';
 import { BRAND } from '@/lib/brand';
 import { siteUrl } from '@/lib/util';
@@ -93,6 +93,51 @@ export default async function TokenInvitePage({ params }: Props) {
 
   if (isInvitationExpired(inv)) {
     return <CelebrationConcluded eventTitle={inv.event_title || buildEventTitle(inv.config)} />;
+  }
+
+  // Block personal guest links on unpaid draft invitations until checkout completes.
+  if (isPricingEnabled() && inv.plan === 'free') {
+    return (
+      <main style={{ minHeight: '80vh', display: 'grid', placeItems: 'center', padding: 24, background: '#fcf8f3' }}>
+        <div
+          style={{
+            maxWidth: 460,
+            width: '100%',
+            background: '#ffffff',
+            borderRadius: 20,
+            padding: '32px 28px',
+            border: '1px solid #e9dacb',
+            textAlign: 'center',
+            boxShadow: '0 14px 36px rgba(35, 19, 27, 0.08)',
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#b8893a', marginBottom: 8 }}>
+            Draft Preview Only
+          </div>
+          <h1 style={{ margin: '0 0 10px', fontSize: 28, color: '#23131b' }}>
+            This invitation is not published yet
+          </h1>
+          <p style={{ margin: '0 0 22px', color: '#6e5861', fontSize: 15, lineHeight: 1.6 }}>
+            The host is still finalizing this invitation. Once published, your personalized invite will open automatically at this link.
+          </p>
+          <a
+            href="/account"
+            style={{
+              display: 'inline-block',
+              padding: '11px 22px',
+              borderRadius: 999,
+              background: '#6e1834',
+              color: '#ffffff',
+              textDecoration: 'none',
+              fontWeight: 600,
+              fontSize: 14.5,
+            }}
+          >
+            Host Sign In to Publish →
+          </a>
+        </div>
+      </main>
+    );
   }
 
   // Record open only for real human browsers — ignore WhatsApp/Facebook/bot link-preview crawlers

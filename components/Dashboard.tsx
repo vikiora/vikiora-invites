@@ -96,6 +96,8 @@ export default function Dashboard(p: Props) {
   const [ok, setOk] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [rsvpFilter, setRsvpFilter] = useState<'all' | 'yes' | 'maybe' | 'no'>('all');
+  const [showPrepGuests, setShowPrepGuests] = useState(p.guests.length > 0);
+  const [prepGuestCount, setPrepGuestCount] = useState(p.guests.length);
 
   const addonStorageKey = `vikiora_checkout_addons:${p.manageKey}`;
   const [selectedAddons, setSelectedAddons] = useState<InviteAddons>({
@@ -363,33 +365,80 @@ export default function Dashboard(p: Props) {
       )}
 
       {(!onlyUnpurchased || !p.addons?.guestList) && (
-        <label
+        <div
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
             padding: '12px 14px',
             borderRadius: 12,
             background: selectedAddons.guestList ? '#fdf9ee' : '#ffffff',
             border: selectedAddons.guestList ? '1px solid rgba(184,137,58,0.5)' : '1px solid var(--line)',
-            cursor: 'pointer',
           }}
         >
-          <span style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <input
-              type="checkbox"
-              checked={Boolean(selectedAddons.guestList)}
-              onChange={() => toggleAddon('guestList')}
-              style={{ marginTop: 3, width: 'auto' }}
-            />
-            <span>
-              <strong>{ADDON_CATALOG.guestList.name}</strong>
-              <span className="muted small" style={{ display: 'block' }}>{ADDON_CATALOG.guestList.description}</span>
+          <label
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              cursor: 'pointer',
+            }}
+          >
+            <span style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(selectedAddons.guestList)}
+                onChange={() => toggleAddon('guestList')}
+                style={{ marginTop: 3, width: 'auto' }}
+              />
+              <span>
+                <strong>{ADDON_CATALOG.guestList.name}</strong>
+                <span className="muted small" style={{ display: 'block' }}>{ADDON_CATALOG.guestList.description}</span>
+              </span>
             </span>
-          </span>
-          <strong style={{ whiteSpace: 'nowrap' }}>+{ADDON_CATALOG.guestList.priceLabel}</strong>
-        </label>
+            <strong style={{ whiteSpace: 'nowrap' }}>+{ADDON_CATALOG.guestList.priceLabel}</strong>
+          </label>
+
+          {!p.isPaid && selectedAddons.guestList && (
+            <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed rgba(184,137,58,0.35)' }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span className="muted small">
+                  <strong>Optional:</strong> Prepare or reuse a previous guest list now, or skip and upload/edit anytime after payment.
+                  {prepGuestCount > 0 && (
+                    <span className="pill ok" style={{ marginLeft: 8 }}>
+                      {prepGuestCount} guest{prepGuestCount === 1 ? '' : 's'} ready
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => setShowPrepGuests((v) => !v)}
+                >
+                  {showPrepGuests
+                    ? 'Hide Guest List Form'
+                    : prepGuestCount > 0
+                      ? `Review / Edit Guests (${prepGuestCount})`
+                      : 'Upload / Reuse Guest List (Optional)'}
+                </button>
+              </div>
+              {showPrepGuests && (
+                <GuestManager
+                  manageKey={p.manageKey}
+                  slug={p.slug}
+                  hostNames={p.title}
+                  eventTitle={p.eventTitle}
+                  eventDate={p.eventDate}
+                  eventFunctions={p.eventFunctions}
+                  siteOrigin={p.inviteUrl.replace(/\/(i|invite)\/[^/]+$/, '')}
+                  initialPlan={p.plan}
+                  guests={p.guests}
+                  initialSelfAdded={p.selfAdded}
+                  mode="prep"
+                  onGuestCountChange={setPrepGuestCount}
+                />
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {(!onlyUnpurchased || !p.addons?.extraPhotos) && (

@@ -55,6 +55,16 @@ type Props = {
   initialPlan: PlanId;
   guests: ManagedGuest[];
   initialSelfAdded: ManagedGuest[];
+  mode?: 'prep' | 'full';
+  onGuestCountChange?: (count: number) => void;
+};
+
+type SavedContact = {
+  id: string;
+  guestName: string;
+  whatsappNumber: string;
+  defaultGroup: string;
+  defaultNote: string;
 };
 
 type MainTab = 'send' | 'import' | 'template' | 'self_added';
@@ -139,10 +149,13 @@ export default function GuestManager({
   siteOrigin,
   guests: initialGuests,
   initialSelfAdded,
+  mode = 'full',
+  onGuestCountChange,
 }: Props) {
+  const isPrep = mode === 'prep';
   const [guests, setGuests] = useState<ManagedGuest[]>(initialGuests);
   const [selfAdded, setSelfAdded] = useState<ManagedGuest[]>(initialSelfAdded);
-  const [tab, setTab] = useState<MainTab>('send');
+  const [tab, setTab] = useState<MainTab>(initialGuests.length === 0 ? 'import' : 'send');
   const [refreshing, setRefreshing] = useState(false);
 
   // Filters & search on Send Invitations screen
@@ -162,7 +175,11 @@ export default function GuestManager({
 
   // Import state
   const [defaultCC, setDefaultCC] = useState('91');
-  const [importMode, setImportMode] = useState<'file' | 'paste' | 'manual'>('file');
+  const [importMode, setImportMode] = useState<'saved' | 'file' | 'paste' | 'manual'>('file');
+  const [savedContacts, setSavedContacts] = useState<SavedContact[]>([]);
+  const [savedLoaded, setSavedLoaded] = useState(false);
+  const [savedSearch, setSavedSearch] = useState('');
+  const [selectedSavedIds, setSelectedSavedIds] = useState<Record<string, boolean>>({});
   const [pasteText, setPasteText] = useState('');
   const [previewRows, setPreviewRows] = useState<ParsedGuestInput[]>([]);
   const [consent, setConsent] = useState(true);
@@ -213,13 +230,79 @@ export default function GuestManager({
     }
   }, [manageKey]);
 
+  useEffect(() => {
+    onGuestCountChange?.(guests.length);
+  }, [guests.length, onGuestCountChange]);
+
+  // Load host's Saved Guest Book + previous invitation guests for 1-click reuse
+  useEffect(() => {
+    let active = true;
+    fetch('/api/contacts', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { contacts: [] }))
+      .then((d) => {
+        if (!active) return;
+        const list: SavedContact[] = Array.isArray(d.contacts) ? d.contacts : [];
+        setSavedContacts(list);
+        setSavedLoaded(true);
+        if (list.length > 0) {
+          const allChecked: Record<string, boolean> = {};
+          for (const c of list) allChecked[c.id] = true;
+          setSelectedSavedIds(allChecked);
+          setImportMode((prev) => (prev === 'file' ? 'saved' : prev));
+        }
+      })
+      .catch(() => {
+        if (active) setSavedLoaded(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const filteredSavedContacts = useMemo(() => {
+    const q = savedSearch.trim().toLowerCase();
+    if (!q) return savedContacts;
+    return savedContacts.filter(
+      (c) =>
+        c.guestName.toLowerCase().includes(q) ||
+        c.whatsappNumber.toLowerCase().includes(q) ||
+        c.defaultGroup.toLowerCase().includes(q),
+    );
+  }, [savedContacts, savedSearch]);
+
+  const selectedSavedCount = useMemo(
+    () => savedContacts.filter((c) => selectedSavedIds[c.id]).length,
+    [savedContacts, selectedSavedIds],
+  );
+
+  function loadSelectedSavedIntoPreview() {
+    const chosen = savedContacts.filter((c) => selectedSavedIds[c.id]);
+    if (!chosen.length) {
+      setErr('Select at least one saved guest first.');
+      return;
+    }
+    setErr('');
+    const rawRows: string[][] = [
+      ['Name', 'Phone', 'Group', 'Headcount', 'Note'],
+      ...chosen.map((c) => [
+        c.guestName,
+        c.whatsappNumber,
+        c.defaultGroup || '',
+        '1',
+        c.defaultNote || '',
+      ]),
+    ];
+    const existingPhones = new Set(guests.map((g) => (g.phone || '').replace(/\D/g, '')).filter(Boolean));
+    setPreviewRows(parseGuestRows(rawRows, defaultCC, existingPhones));
+    setOk(`Loaded ${chosen.length} saved guest${chosen.length === 1 ? '' : 's'} into preview — review or modify any details below, then click Save.`);
+  }
+
   // Periodic background refresh every 30s so host sees live RSVPs
   useEffect(() => {
+    if (isPrep) return;
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') refreshData(true);
     }, 30_000);
     return () => clearInterval(id);
-  }, [refreshData]);
+  }, [refreshData, isPrep]);
 
   // Auto-scroll to & highlight next unsent guest when host returns from WhatsApp
   useEffect(() => {
@@ -606,109 +689,144 @@ export default function GuestManager({
   const previewDupCount = previewRows.filter((r) => r.isDuplicate).length;
 
   return (
-    <div className="panel" style={{ marginTop: 18 }}>
+    <div
+      className={isPrep ? '' : 'panel'}
+      style={
+        isPrep
+          ? {
+              marginTop: 12,
+              padding: 16,
+              borderRadius: 12,
+              background: '#ffffff',
+              border: '1px solid rgba(184,137,58,0.4)',
+            }
+          : { marginTop: 18 }
+      }
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div>
-          <div className="eyebrow">Personal WhatsApp Guest Manager</div>
-          <h2 style={{ margin: '4px 0 2px' }}>Send Invitations &amp; Track RSVPs</h2>
+          <div className="eyebrow">{isPrep ? 'Optional · Prepare Before Payment' : 'Personal WhatsApp Guest Manager'}</div>
+          <h2 style={{ margin: '4px 0 2px', fontSize: isPrep ? 20 : undefined }}>
+            {isPrep ? 'Prepare Your Guest List (Optional)' : 'Send Invitations & Track RSVPs'}
+          </h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Every invite opens directly in your own WhatsApp (`wa.me`) — zero Business API, zero spam risk.
+            {isPrep
+              ? 'Reuse guests from a previous invitation, upload Excel/CSV, or add manually now — or skip and upload/edit anytime after payment. Personal WhatsApp links unlock once payment completes.'
+              : 'Every invite opens directly in your own WhatsApp (wa.me) — zero Business API, zero spam risk.'}
           </p>
         </div>
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn small" onClick={() => refreshData(false)} disabled={refreshing}>
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
-          <a
-            className="btn small"
-            href={`/api/guests/export?key=${encodeURIComponent(manageKey)}&format=xlsx`}
-          >
-            Export Excel
-          </a>
-          <a
-            className="btn small"
-            href={`/api/guests/export?key=${encodeURIComponent(manageKey)}&format=csv`}
-          >
-            Export CSV
-          </a>
-        </div>
+        {!isPrep && (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn small" onClick={() => refreshData(false)} disabled={refreshing}>
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+            <a
+              className="btn small"
+              href={`/api/guests/export?key=${encodeURIComponent(manageKey)}&format=xlsx`}
+            >
+              Export Excel
+            </a>
+            <a
+              className="btn small"
+              href={`/api/guests/export?key=${encodeURIComponent(manageKey)}&format=csv`}
+            >
+              Export CSV
+            </a>
+          </div>
+        )}
       </div>
 
-      {/* Host Dashboard Summary Counts */}
-      <div className="stats" style={{ marginTop: 16 }}>
-        <div className="stat"><b>{summary.total}</b><span>Total Guests</span></div>
-        <div className="stat"><b>{summary.sent}</b><span>Sent</span></div>
-        <div className="stat"><b>{summary.opened}</b><span>Opened</span></div>
-        <div className="stat"><b>{summary.attending}</b><span>Attending ({summary.attendingHeadcount} ppl)</span></div>
-        <div className="stat"><b>{summary.notAttending}</b><span>Not Attending</span></div>
-        <div className="stat"><b>{summary.maybe}</b><span>Maybe</span></div>
-        <div className="stat"><b>{summary.pending}</b><span>Pending</span></div>
-      </div>
+      {/* Host Dashboard Summary Counts (only after payment) */}
+      {!isPrep && (
+        <>
+          <div className="stats" style={{ marginTop: 16 }}>
+            <div className="stat"><b>{summary.total}</b><span>Total Guests</span></div>
+            <div className="stat"><b>{summary.sent}</b><span>Sent</span></div>
+            <div className="stat"><b>{summary.opened}</b><span>Opened</span></div>
+            <div className="stat"><b>{summary.attending}</b><span>Attending ({summary.attendingHeadcount} ppl)</span></div>
+            <div className="stat"><b>{summary.notAttending}</b><span>Not Attending</span></div>
+            <div className="stat"><b>{summary.maybe}</b><span>Maybe</span></div>
+            <div className="stat"><b>{summary.pending}</b><span>Pending</span></div>
+          </div>
 
-      {/* Per-Function Headcounts when multiple functions exist */}
-      {eventFunctions.length > 1 && (
-        <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span className="muted small"><strong>Per-function headcount:</strong></span>
-          {eventFunctions.map((fn) => (
-            <span key={fn} className="pill info">
-              {fn}: {summary.perFunction[fn] || 0}
-            </span>
-          ))}
-        </div>
+          {/* Per-Function Headcounts when multiple functions exist */}
+          {eventFunctions.length > 1 && (
+            <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span className="muted small"><strong>Per-function headcount:</strong></span>
+              {eventFunctions.map((fn) => (
+                <span key={fn} className="pill info">
+                  {fn}: {summary.perFunction[fn] || 0}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {/* Main Tabs */}
-      <div className="pm-tabs" role="tablist" style={{ marginTop: 18, marginBottom: 16 }}>
-        <button type="button" role="tab" aria-selected={tab === 'send'} className={`pm-tab ${tab === 'send' ? 'active' : ''}`} onClick={() => setTab('send')}>
-          Send Invitations ({summary.sent}/{summary.total})
-        </button>
+      <div className="pm-tabs" role="tablist" style={{ marginTop: 16, marginBottom: 14 }}>
         <button type="button" role="tab" aria-selected={tab === 'import'} className={`pm-tab ${tab === 'import' ? 'active' : ''}`} onClick={() => setTab('import')}>
           + Import / Add Guests
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'template'} className={`pm-tab ${tab === 'template' ? 'active' : ''}`} onClick={() => setTab('template')}>
-          Message Template
+        <button type="button" role="tab" aria-selected={tab === 'send'} className={`pm-tab ${tab === 'send' ? 'active' : ''}`} onClick={() => setTab('send')}>
+          {isPrep ? `Prepared Guests (${summary.total})` : `Send Invitations (${summary.sent}/${summary.total})`}
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'self_added'} className={`pm-tab ${tab === 'self_added' ? 'active' : ''}`} onClick={() => setTab('self_added')}>
-          Self-Added ({selfAdded.length})
-        </button>
+        {!isPrep && (
+          <>
+            <button type="button" role="tab" aria-selected={tab === 'template'} className={`pm-tab ${tab === 'template' ? 'active' : ''}`} onClick={() => setTab('template')}>
+              Message Template
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'self_added'} className={`pm-tab ${tab === 'self_added' ? 'active' : ''}`} onClick={() => setTab('self_added')}>
+              Self-Added ({selfAdded.length})
+            </button>
+          </>
+        )}
       </div>
 
       {err && <div className="notice bad" role="alert" style={{ marginBottom: 12 }}>{err}</div>}
       {ok && <div className="notice" role="status" style={{ marginBottom: 12 }}>{ok}</div>}
 
-      {/* TAB 1: MOBILE-FIRST SEND INVITATIONS SCREEN */}
+      {/* TAB 1: MOBILE-FIRST SEND INVITATIONS (or PREPARED GUESTS in prep mode) */}
       {tab === 'send' && (
         <div>
-          {/* Progress bar */}
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 6 }}>
-              <strong>{summary.sent} / {summary.total} sent</strong>
-              <span className="muted">{sentPct}%</span>
+          {isPrep ? (
+            <div className="notice" style={{ marginBottom: 14 }}>
+              <strong>{summary.total} guest{summary.total === 1 ? '' : 's'} prepared.</strong> Personal WhatsApp links and 1-click Send buttons unlock automatically right after payment.
             </div>
-            <div style={{ height: 10, borderRadius: 999, background: 'var(--bg2)', overflow: 'hidden' }}>
-              <div style={{ width: `${sentPct}%`, height: '100%', background: 'var(--accent)', transition: 'width .25s ease' }} />
-            </div>
-          </div>
+          ) : (
+            <>
+              {/* Progress bar */}
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 6 }}>
+                  <strong>{summary.sent} / {summary.total} sent</strong>
+                  <span className="muted">{sentPct}%</span>
+                </div>
+                <div style={{ height: 10, borderRadius: 999, background: 'var(--bg2)', overflow: 'hidden' }}>
+                  <div style={{ width: `${sentPct}%`, height: '100%', background: 'var(--accent)', transition: 'width .25s ease' }} />
+                </div>
+              </div>
 
-          {/* Filter pills + search + group filter */}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-            {([
-              ['all', 'All'],
-              ['not_sent', 'Not sent'],
-              ['sent', 'Sent'],
-              ['opened', 'Opened'],
-              ['responded', 'Responded'],
-            ] as [SendFilter, string][]).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                className={`btn small ${filter === k ? 'primary' : ''}`}
-                onClick={() => setFilter(k)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+              {/* Filter pills + search + group filter */}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {([
+                  ['all', 'All'],
+                  ['not_sent', 'Not sent'],
+                  ['sent', 'Sent'],
+                  ['opened', 'Opened'],
+                  ['responded', 'Responded'],
+                ] as [SendFilter, string][]).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`btn small ${filter === k ? 'primary' : ''}`}
+                    onClick={() => setFilter(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
             <input
@@ -768,46 +886,63 @@ export default function GuestManager({
                         {g.relationship ? ` · ${g.relationship}` : ''}
                         {` · Max ${g.maxHeadcount}`}
                       </div>
-                      <div style={{ marginTop: 6 }}>
-                        <StatusBadge guest={g} />
-                      </div>
+                      {!isPrep && (
+                        <div style={{ marginTop: 6 }}>
+                          <StatusBadge guest={g} />
+                        </div>
+                      )}
                     </div>
 
                     <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        className={`btn ${g.sentAt ? '' : 'primary'}`}
-                        style={{ minHeight: 44, minWidth: 112, fontWeight: 600 }}
-                        disabled={!g.phone}
-                        title={g.phone ? 'Open WhatsApp with personalized invite' : 'Add a phone number first'}
-                        onClick={() => handleSendClick(g)}
-                      >
-                        {g.sentAt ? 'Resend' : 'Send'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn small"
-                        style={{ minHeight: 44 }}
-                        onClick={() => handleCopyMessage(g)}
-                      >
-                        {copiedId === g.id ? 'Copied!' : 'Copy msg'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn small"
-                        style={{ minHeight: 44 }}
-                        onClick={() => openManualRsvp(g)}
-                      >
-                        Mark RSVP
-                      </button>
-                      <button
-                        type="button"
-                        className="btn small"
-                        style={{ minHeight: 44 }}
-                        onClick={() => deleteGuest(g.id)}
-                      >
-                        Remove
-                      </button>
+                      {isPrep ? (
+                        <>
+                          <span className="pill warn">Unlocks after payment</span>
+                          <button
+                            type="button"
+                            className="btn small"
+                            onClick={() => deleteGuest(g.id)}
+                          >
+                            Remove
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className={`btn ${g.sentAt ? '' : 'primary'}`}
+                            style={{ minHeight: 44, minWidth: 112, fontWeight: 600 }}
+                            disabled={!g.phone}
+                            title={g.phone ? 'Open WhatsApp with personalized invite' : 'Add a phone number first'}
+                            onClick={() => handleSendClick(g)}
+                          >
+                            {g.sentAt ? 'Resend' : 'Send'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn small"
+                            style={{ minHeight: 44 }}
+                            onClick={() => handleCopyMessage(g)}
+                          >
+                            {copiedId === g.id ? 'Copied!' : 'Copy msg'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn small"
+                            style={{ minHeight: 44 }}
+                            onClick={() => openManualRsvp(g)}
+                          >
+                            Mark RSVP
+                          </button>
+                          <button
+                            type="button"
+                            className="btn small"
+                            style={{ minHeight: 44 }}
+                            onClick={() => deleteGuest(g.id)}
+                          >
+                            Remove
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 );
@@ -822,6 +957,9 @@ export default function GuestManager({
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className={`btn small ${importMode === 'saved' ? 'primary' : ''}`} onClick={() => setImportMode('saved')}>
+                Saved / Previous Guests {savedContacts.length > 0 ? `(${savedContacts.length})` : ''}
+              </button>
               <button type="button" className={`btn small ${importMode === 'file' ? 'primary' : ''}`} onClick={() => setImportMode('file')}>
                 Excel / CSV Upload
               </button>
@@ -843,6 +981,80 @@ export default function GuestManager({
               />
             </div>
           </div>
+
+          {importMode === 'saved' && (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {!savedLoaded ? (
+                <p className="muted small" style={{ margin: 0 }}>Loading your saved guest list…</p>
+              ) : savedContacts.length === 0 ? (
+                <div className="muted small" style={{ padding: '10px 0' }}>
+                  No saved guests yet from previous invitations. Upload an Excel/CSV, paste a list, or add a guest manually — we&apos;ll automatically save them to your Guest Book so you can reuse or modify them on your next invitation!
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <input
+                      type="search"
+                      placeholder="Search saved guests by name, phone, or group…"
+                      value={savedSearch}
+                      onChange={(e) => setSavedSearch(e.target.value)}
+                      style={{ flex: '1 1 220px' }}
+                    />
+                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn small"
+                        onClick={() => {
+                          const all: Record<string, boolean> = {};
+                          for (const c of savedContacts) all[c.id] = true;
+                          setSelectedSavedIds(all);
+                        }}
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        className="btn small"
+                        onClick={() => setSelectedSavedIds({})}
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        className="btn primary small"
+                        disabled={selectedSavedCount === 0}
+                        onClick={loadSelectedSavedIntoPreview}
+                      >
+                        Load {selectedSavedCount} Guest{selectedSavedCount === 1 ? '' : 's'} to Review / Edit →
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ maxHeight: 240, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 10, padding: 8, display: 'grid', gap: 6 }}>
+                    {filteredSavedContacts.map((c) => (
+                      <label
+                        key={c.id}
+                        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 8, background: selectedSavedIds[c.id] ? '#fdf9ee' : 'transparent', cursor: 'pointer' }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selectedSavedIds[c.id])}
+                          onChange={(e) => setSelectedSavedIds((prev) => ({ ...prev, [c.id]: e.target.checked }))}
+                          style={{ width: 'auto' }}
+                        />
+                        <span style={{ flex: 1, minWidth: 0 }}>
+                          <strong>{c.guestName}</strong>{' '}
+                          <span className="muted small">
+                            {formatPhoneDisplay(c.whatsappNumber)}
+                            {c.defaultGroup ? ` · ${c.defaultGroup}` : ''}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {importMode === 'file' && (
             <div style={{ display: 'grid', gap: 12 }}>

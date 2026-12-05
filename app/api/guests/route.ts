@@ -1,5 +1,6 @@
+import { getSessionUser } from '@/lib/auth';
 import { getInvitationByKey, one, q } from '@/lib/db';
-import { effectivePlan, isGuestListUnlocked, isPricingEnabled } from '@/lib/plans';
+import { ADDON_CATALOG, effectivePlan, isGuestListUnlocked, isPricingEnabled } from '@/lib/plans';
 import { clampHeadcount, normalizeWhatsAppNumber } from '@/lib/guest-utils';
 import { err, guestCode, json } from '@/lib/util';
 
@@ -38,6 +39,7 @@ export async function GET(req: Request) {
     [inv.id],
   );
 
+  const redactCodes = isPricingEnabled() && inv.plan === 'free';
   const mapRow = (g: any) => ({
     id: String(g.id),
     name: g.name,
@@ -47,7 +49,7 @@ export async function GET(req: Request) {
     maxHeadcount: Number(g.max_headcount ?? 1),
     source: g.source || (Number(g.is_unlisted) === 1 ? 'self_added' : 'imported'),
     isUnlisted: Number(g.is_unlisted) === 1,
-    code: g.code || '',
+    code: redactCodes ? '' : (g.code || ''),
     sentAt: g.sent_at ? new Date(g.sent_at).toISOString() : null,
     sentVia: g.sent_via ?? null,
     opens: Number(g.opens ?? 0),
@@ -75,10 +77,12 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const inv = body?.key ? await getInvitationByKey(String(body.key)) : null;
   if (!inv) return err('Not found', 404);
+  const isDraftPrep = isPricingEnabled() && inv.plan === 'free';
   const plan = effectivePlan(inv.plan);
-  if (plan.maxGuests === 0 || (isPricingEnabled() && !isGuestListUnlocked(inv.plan, inv.config.addons))) {
+  if (!isDraftPrep && (plan.maxGuests === 0 || (isPricingEnabled() && !isGuestListUnlocked(inv.plan, inv.config.addons)))) {
     return err('Complete payment with the Guest-List add-on to manage guests.', 402);
   }
+  const maxAllowedGuests = isDraftPrep ? ADDON_CATALOG.guestList.maxGuests : plan.maxGuests;
   if (body.consent !== true) return err("Please confirm you have the guests' permission to contact them.");
 
   const mode: 'skip' | 'update' = body.mode === 'update' ? 'update' : 'skip';
@@ -137,9 +141,9 @@ export async function POST(req: Request) {
     }
   }
 
-  if (existing.length + toInsert.length > plan.maxGuests) {
+  if (existing.length + toInsert.length > maxAllowedGuests) {
     return err(
-      `Your ${plan.name} allows up to ${plan.maxGuests} guests. You currently have ${existing.length} and are adding ${toInsert.length}.`,
+      `Guest-List add-on allows up to ${maxAllowedGuests} guests. You currently have ${existing.length} and are adding ${toInsert.length}.`,
       402,
     );
   }
@@ -160,6 +164,27 @@ export async function POST(req: Request) {
         WHERE id=$1 AND invitation_id=$6`,
       [u.id, u.row.name, u.row.relationship, u.row.maxHeadcount, u.row.customNote, inv.id],
     );
+  }
+
+  // Auto-sync guests with phone numbers into the host's Saved Guest Book for easy reuse on future invitations
+  const sessionUser = await getSessionUser().catch(() => null);
+  const ownerUserId = inv.user_id ?? sessionUser?.id ?? null;
+  if (ownerUserId) {
+    const syncList = [...toInsert, ...toUpdate.map((u) => u.row)].filter((r) => Boolean(r.phone));
+    for (const r of syncList) {
+      await q(
+        `INSERT INTO m_guest_contact (user_id, guest_name, whatsapp_number, default_group, default_note, is_active)
+         VALUES ($1, $2, $3, $4, $5, 1)
+         ON CONFLICT (user_id, whatsapp_number)
+         DO UPDATE SET
+           guest_name = EXCLUDED.guest_name,
+           default_group = COALESCE(EXCLUDED.default_group, m_guest_contact.default_group),
+           default_note = COALESCE(EXCLUDED.default_note, m_guest_contact.default_note),
+           is_active = 1,
+           updated_on = CURRENT_TIMESTAMP`,
+        [ownerUserId, r.name, r.phone, r.relationship, r.customNote],
+      ).catch(() => {});
+    }
   }
 
   await q(

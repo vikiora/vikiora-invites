@@ -29,14 +29,58 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) return err('Please sign in first.', 401);
 
-  const rows = await q<ContactRow>(
-    `SELECT id, guest_name, whatsapp_number, default_group, default_note, created_on
-       FROM m_guest_contact
-      WHERE user_id = $1 AND is_active = 1
-      ORDER BY default_group ASC NULLS LAST, guest_name ASC`,
-    [user.id],
+  const [savedRows, prevGuestRows] = await Promise.all([
+    q<ContactRow>(
+      `SELECT id, guest_name, whatsapp_number, default_group, default_note, created_on
+         FROM m_guest_contact
+        WHERE user_id = $1 AND is_active = 1
+        ORDER BY default_group ASC NULLS LAST, guest_name ASC`,
+      [user.id],
+    ),
+    q<{
+      id: string;
+      guest_name: string;
+      whatsapp_number: string;
+      side_group: string | null;
+      custom_note: string | null;
+      created_on: string;
+    }>(
+      `SELECT DISTINCT ON (g.whatsapp_number)
+              g.id, g.guest_name, g.whatsapp_number, g.side_group, g.custom_note, g.created_on
+         FROM r_invitation_guest g
+         JOIN m_invitation i ON i.id = g.invitation_id
+        WHERE i.user_id = $1
+          AND g.is_unlisted = 0
+          AND g.whatsapp_number IS NOT NULL
+          AND g.whatsapp_number <> ''
+        ORDER BY g.whatsapp_number, g.updated_on DESC NULLS LAST, g.created_on DESC`,
+      [user.id],
+    ).catch(() => []),
+  ]);
+
+  const byPhone = new Map<string, ReturnType<typeof mapContact>>();
+  for (const r of savedRows) {
+    const mapped = mapContact(r);
+    const digits = mapped.whatsappNumber.replace(/\D/g, '');
+    if (digits) byPhone.set(digits, mapped);
+  }
+  for (const g of prevGuestRows) {
+    const digits = (g.whatsapp_number || '').replace(/\D/g, '');
+    if (!digits || byPhone.has(digits)) continue;
+    byPhone.set(digits, {
+      id: `prev-${g.id}`,
+      guestName: g.guest_name,
+      whatsappNumber: g.whatsapp_number,
+      defaultGroup: g.side_group || '',
+      defaultNote: g.custom_note || '',
+      createdOn: g.created_on,
+    });
+  }
+
+  const contacts = Array.from(byPhone.values()).sort((a, b) =>
+    a.defaultGroup.localeCompare(b.defaultGroup) || a.guestName.localeCompare(b.guestName),
   );
-  return json({ contacts: rows.map(mapContact) });
+  return json({ contacts });
 }
 
 export async function POST(req: Request) {
