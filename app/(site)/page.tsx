@@ -7,7 +7,6 @@ import { getUpcomingForHomepage, type ReceivedInvitationItem } from '@/lib/recei
 import { BRAND } from '@/lib/brand';
 import HomeCategoryExplorer from '@/components/HomeCategoryExplorer';
 import AddonsSection from '@/components/AddonsSection';
-import PersonalizeLocaleSection from '@/components/PersonalizeLocaleSection';
 import HomeVideoShowcase from '@/components/HomeVideoShowcase';
 import HappeningTodayBanner from '@/components/HappeningTodayBanner';
 
@@ -155,9 +154,6 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* Personalize Your Invitation — Global Country & Language Selector */}
-      <PersonalizeLocaleSection />
 
       {/* Dynamic Rotating Video Invitations Showcase (auto-cycles all videos from VIDEO_TEMPLATES) */}
       <HomeVideoShowcase videos={videos} />

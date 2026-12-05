@@ -63,15 +63,14 @@ export default function HeaderAuthMenu() {
     );
   }
 
-  const firstName = user.displayName.split(' ')[0] || 'Account';
   return (
     <span className="nav-auth-user">
       <Link
         href="/account"
         className="nav-auth-pill"
-        title={`My Invitations & Guest Book (${user.email || user.mobile || user.displayName})`}
+        title={`Dashboard (${user.email || user.mobile || user.displayName})`}
       >
-        {firstName}
+        Dashboard
       </Link>
       <button type="button" className="nav-auth-out" onClick={logout}>
         Sign Out
